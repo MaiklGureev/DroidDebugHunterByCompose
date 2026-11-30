@@ -3,6 +3,18 @@
   "python": "3.14.10",
   "pythonMinimumProxy": "3.12",
   "frida": "17.30.0",
+  "fridaAssets": {
+    "17.30.0": {
+      "frida-gadget-17.30.0-android-arm.so.xz": [7906496, "b14dc67aef28ac7e8ae0a53c37392201df788979b652cedc27fcfdcbb2cee71f"],
+      "frida-gadget-17.30.0-android-arm64.so.xz": [9855688, "d0b1ff5a243d846476b81ea9c61864a232b156d43ad4a495bbd35f1deba360de"],
+      "frida-gadget-17.30.0-android-x86_64.so.xz": [10012608, "c9663b39109ca7f35e20713b6610432327aa510290edb6578399e39edbdafba3"],
+      "frida-gadget-17.30.0-android-x86.so.xz": [11083924, "302e8e2ecb817a003519708a9f09789c60a103046a4146ff9379dd010dfef6f2"],
+      "frida-server-17.30.0-android-arm.xz": [10039268, "61b1bd72538c6db86de07252ccca09102b9b829638f74a68200817540ab69e85"],
+      "frida-server-17.30.0-android-arm64.xz": [24707668, "1b66a3a9e397cb959ca8d261d94a009da0c3c22ca1cdb8c10634fa04f93a65c1"],
+      "frida-server-17.30.0-android-x86_64.xz": [44972932, "332f2ecba26e7498a3fa1f4553b55db4ae4e5e62a42616c8515e68154064db27"],
+      "frida-server-17.30.0-android-x86.xz": [23290300, "5dbfc0fcd889a684b5dc56c7da887d8a018f4370bb3c8bff6ad2d85c3b22b7da"]
+    }
+  },
   "fridaTools": "14.13.1",
   "mitmproxy": "12.3.1",
   "mitmproxyRs": "0.12.15",

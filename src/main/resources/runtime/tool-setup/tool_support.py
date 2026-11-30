@@ -14,6 +14,21 @@ def version(value):
     return value
 
 
+def frida_release_assets(target, request):
+    version(target)
+    pinned = POLICY.get('fridaAssets', {}).get(target)
+    if pinned is not None:
+        # Official asset metadata is pinned for the target to avoid depending on the API quota.
+        base = f'https://github.com/frida/frida/releases/download/{target}/'
+        return {name: dict(name=name, size=size, digest='sha256:' + digest, browser_download_url=base + name)
+                for name, (size, digest) in pinned.items()}
+    with request(f'https://api.github.com/repos/frida/frida/releases/tags/{target}') as response:
+        release = json.load(response)
+    if release.get('tag_name') != target:
+        raise ValueError('Unexpected Frida release version')
+    return {asset['name']: asset for asset in release['assets']}
+
+
 def copy_download(source, destination, label, limit=512 * 1024 * 1024):
     total = int(source.headers.get('Content-Length', '-1')) if hasattr(source, 'headers') else -1
     if total > limit:

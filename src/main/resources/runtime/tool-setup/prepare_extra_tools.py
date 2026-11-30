@@ -11,7 +11,7 @@ import urllib.request
 import zipfile
 
 ROOT = Path(__file__).resolve().parent.parent / "DroidDebugHunter"
-from tool_support import POLICY, version as validate_version, copy_download, copy_unpacked
+from tool_support import POLICY, version as validate_version, copy_download, copy_unpacked, frida_release_assets
 
 VERSION = POLICY["frida"]
 ARCHITECTURES = [("arm64", 183, 2), ("arm", 40, 1), ("x86_64", 62, 2), ("x86", 3, 1)]
@@ -37,11 +37,7 @@ def prepare_gadget(root, archives=None, offline=False, version=VERSION):
     archives.mkdir(parents=True, exist_ok=True)
     assets = {}
     if not offline:
-        with get(f"https://api.github.com/repos/frida/frida/releases/tags/{version}") as stream:
-            release = json.load(stream)
-        if release.get("tag_name") != version:
-            raise ValueError("Unexpected Frida release version")
-        assets = {asset["name"]: asset for asset in release["assets"]}
+        assets = frida_release_assets(version, get)
     staging = Path(tempfile.mkdtemp(prefix="gadget-prepare-", dir=output)).resolve()
     assert staging.is_relative_to(output)
     try:

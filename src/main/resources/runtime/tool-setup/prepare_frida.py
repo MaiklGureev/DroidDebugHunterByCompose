@@ -13,12 +13,11 @@ import tempfile
 import urllib.error
 import urllib.request
 
-from tool_support import POLICY, version as validate_version, copy_download, copy_unpacked
+from tool_support import POLICY, version as validate_version, copy_download, copy_unpacked, frida_release_assets
 
 VERSION = POLICY["frida"]
 ARCHITECTURES = {"arm64": (183, 2), "arm": (40, 1), "x86_64": (62, 2), "x86": (3, 1)}
 ROOT = Path(__file__).resolve().parent.parent
-API = f"https://api.github.com/repos/frida/frida/releases/tags/{VERSION}"
 RELEASE = f"https://github.com/frida/frida/releases/download/{VERSION}/"
 
 
@@ -85,12 +84,7 @@ def prepare(output: Path, archives: Path, unpack_only: bool = False, version: st
     archives.mkdir(parents=True, exist_ok=True)
     assets = {}
     if not unpack_only:
-        print(f"Reading official release {version}...", flush=True)
-        with request(f"https://api.github.com/repos/frida/frida/releases/tags/{version}") as response:
-            release = json.load(response)
-        if release.get("tag_name") != version:
-            raise ValueError("Unexpected release version")
-        assets = {asset["name"]: asset for asset in release["assets"]}
+        assets = frida_release_assets(version, request)
 
     # Validate the whole set in a unique staging directory before replacing any binaries.
     staging_path = Path(tempfile.mkdtemp(prefix="frida-prepare-", dir=output)).resolve()

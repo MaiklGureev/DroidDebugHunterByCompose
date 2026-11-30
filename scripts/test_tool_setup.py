@@ -61,6 +61,29 @@ class ToolSetupTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 support.version(value)
 
+    def test_target_frida_downloads_use_pinned_metadata_without_github_api(self):
+        support = load('tool_support')
+        target = support.POLICY['frida']
+        fetch = unittest.mock.Mock(side_effect=AssertionError('unexpected metadata request'))
+        assets = support.frida_release_assets(target, fetch)
+        expected = {f'frida-{kind}-{target}-android-{arch}{suffix}.xz'
+                    for kind, suffix in (('server', ''), ('gadget', '.so'))
+                    for arch in ('arm', 'arm64', 'x86', 'x86_64')}
+        self.assertEqual(set(assets), expected)
+        for name, asset in assets.items():
+            self.assertRegex(asset['digest'], r'^sha256:[0-9a-f]{64}$')
+            self.assertGreater(asset['size'], 0)
+            self.assertEqual(asset['browser_download_url'], f'https://github.com/frida/frida/releases/download/{target}/{name}')
+        fetch.assert_not_called()
+
+    def test_non_target_frida_downloads_read_official_metadata(self):
+        support = load('tool_support')
+        entry = {'name': 'frida-fixture'}
+        response = io.StringIO(json.dumps({'tag_name': '16.5.9', 'assets': [entry]}))
+        fetch = unittest.mock.Mock(return_value=response)
+        self.assertEqual(support.frida_release_assets('16.5.9', fetch), {'frida-fixture': entry})
+        fetch.assert_called_once_with('https://api.github.com/repos/frida/frida/releases/tags/16.5.9')
+
     def test_non_target_python_does_not_block_adb_or_frida_preparation(self):
         fake = unittest.mock.Mock()
         with patch.object(self.setup, 'load', return_value=fake), patch.object(self.setup.sys, 'version_info', (3, 12)), contextlib.redirect_stdout(io.StringIO()):
