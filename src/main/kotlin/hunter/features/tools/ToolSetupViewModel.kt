@@ -53,7 +53,7 @@ internal fun needsToolPreparation(
     saved: Settings,
     draft: Settings,
 ): Boolean =
-    draft.tools != saved.tools ||
+    (id != "proxy" && draft.tools != saved.tools) ||
         toolFindingIds(id).map(::toolVersionId).any { draft.setup.version(it) != saved.setup.version(it) } ||
         (id == "adb" && (draft.adb != saved.adb || draft.setup.adbArchive != saved.setup.adbArchive)) ||
         (id == "python" && (draft.python != saved.python || draft.setup.method != saved.setup.method)) ||

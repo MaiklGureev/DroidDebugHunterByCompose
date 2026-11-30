@@ -34,7 +34,41 @@ dependencies {
 
 kotlin { jvmToolchain(17) }
 
+// Build once on the release/development machine. End users receive the native proxy in the JAR.
+val proxyHost = when {
+    System.getProperty("os.name").startsWith("Windows", true) -> "windows"
+    System.getProperty("os.name").startsWith("Mac", true) -> "macos"
+    else -> "linux"
+}
+val proxyArch = if (System.getProperty("os.arch").lowercase() in listOf("aarch64", "arm64")) "arm64" else "x64"
+val proxyFilename = if (proxyHost == "windows") "ddh-proxy.exe" else "ddh-proxy"
+val proxyResources = layout.buildDirectory.dir("generated/proxy")
+val proxyBinary = proxyResources.map { it.file("native-proxy/$proxyHost-$proxyArch/$proxyFilename") }
+val localGo = layout.projectDirectory.file("tools-local/go/bin/" + if (proxyHost == "windows") "go.exe" else "go").asFile
+val goExecutable = providers.environmentVariable("GO_EXECUTABLE").orNull ?: if (localGo.isFile) localGo.path else "go"
+fun Exec.proxyEnvironment() {
+    workingDir(layout.projectDirectory.dir("proxy"))
+    environment("CGO_ENABLED", "0")
+    environment("GOTOOLCHAIN", "local")
+    environment("GOCACHE", layout.buildDirectory.dir("go-cache").get().asFile.absolutePath)
+}
+val buildProxy by tasks.registering(Exec::class) {
+    inputs.files(fileTree("proxy") { include("*.go", "go.mod", "go.sum"); exclude("*_test.go") })
+    inputs.property("host", "$proxyHost-$proxyArch")
+    outputs.file(proxyBinary)
+    proxyEnvironment()
+    doFirst { proxyBinary.get().asFile.parentFile.mkdirs() }
+    commandLine(goExecutable, "build", "-trimpath", "-ldflags=-s -w -buildid=", "-o", proxyBinary.get().asFile.absolutePath, ".")
+}
+val testProxy by tasks.registering(Exec::class) {
+    proxyEnvironment()
+    commandLine(goExecutable, "test", "-count=1", "./...")
+}
+sourceSets.main { resources.srcDir(proxyResources) }
+tasks.processResources { dependsOn(buildProxy) }
+
 tasks.test {
+    dependsOn(testProxy)
     useJUnitPlatform()
     systemProperty("test.runtimeClasspath", sourceSets.test.get().runtimeClasspath.asPath)
 }

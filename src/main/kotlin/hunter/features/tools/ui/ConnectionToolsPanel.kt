@@ -145,6 +145,13 @@ fun ConnectionToolsPanel(
                     val text = if (step == null) details else "$details\n\n${step.detail}"
                     model.outputs += OutputWindow(title = componentTitle(id), text = text)
                 }
+                if (id == "proxy") {
+                    Text(tr("Bundled with the app. No Python, pip or WinDivert required."),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall)
+                    HorizontalDivider()
+                    return@key
+                }
                 val prepareLatest: (() -> Unit)? = if (id == "adb" && valid && hasGoogleAdbArchive) {
                     {
                         val latest = draft.setup.versions + ("adb" to ToolPolicy.ADB_LATEST)
@@ -264,7 +271,7 @@ private fun ToolListRow(
                         else -> options.version("adb")
                     }
                 } else options.downloadVersionLabel(finding.versionId)
-                val versions = tr(
+                val versions = if (id == "proxy") tr("Bundled version: {0}", finding.actual ?: "—") else tr(
                     "Detected: {0} · Download version: {1}",
                     finding.actual ?: "—",
                     versionLabel,

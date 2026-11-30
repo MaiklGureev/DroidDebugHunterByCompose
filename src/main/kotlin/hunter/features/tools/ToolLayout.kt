@@ -208,7 +208,8 @@ object ToolLayout {
             "capture" -> "frida-python"
             "server" -> "frida-server"
             "gadget" -> "frida-gadget"
-            "proxy" -> "proxy-python"
+            "proxy" -> "proxy-bundled"
+            "vpn-proxy" -> "proxy-python"
             "wireguard" -> "android-tools"
             else -> ""
         }
@@ -245,7 +246,7 @@ object ToolLayout {
                     }
                 }
                 "capture",
-                "proxy" -> {
+                "vpn-proxy" -> {
                     val packages =
                         if (id == "capture")
                             listOf("frida" to "frida", "frida-tools" to "fridaTools")
@@ -260,6 +261,11 @@ object ToolLayout {
                             else "Package download page: choose matching wheels. Do not unpack wheels here manually; install with pip --target. Offline wheels go in downloads/wheelhouse/capture or proxy with all dependencies.",
                         )
                 }
+                "proxy" -> result += ToolSource(
+                    "GoProxy ${hunter.features.traffic.BundledProxy.VERSION}",
+                    "https://github.com/elazarl/goproxy", folder(id),
+                    "Bundled with the app. No Python, pip or WinDivert required.",
+                )
                 "python" -> {
                     result +=
                         ToolSource(

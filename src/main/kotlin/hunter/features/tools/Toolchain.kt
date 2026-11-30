@@ -11,20 +11,22 @@ import hunter.core.tr
 import hunter.features.android.Adb
 import hunter.features.settings.Settings
 import hunter.features.traffic.CaptureMode
+import hunter.features.traffic.BundledProxy
 import java.io.File
 import kotlinx.coroutines.*
 
 fun CaptureMode.toolComponents(gadget: Boolean): List<String> =
     when (this) {
-        CaptureMode.Proxy -> listOf("python", "proxy")
-        CaptureMode.Vpn -> listOf("python", "proxy", "wireguard")
+        CaptureMode.Proxy -> listOf("proxy")
+        CaptureMode.Vpn -> listOf("python", "vpn-proxy", "wireguard")
         CaptureMode.OkHttp, CaptureMode.Native -> listOf("python", "capture", if (gadget) "gadget" else "server")
     }
 
 fun toolFindingIds(component: String): List<String> =
     when (component) {
         "capture" -> listOf("frida", "fridaTools")
-        "proxy" -> listOf("mitmproxy", "mitmproxyRs")
+        "proxy" -> listOf("goproxy")
+        "vpn-proxy" -> listOf("mitmproxy", "mitmproxyRs")
         else -> listOf(component)
     }
 
@@ -40,7 +42,8 @@ fun componentTitle(id: String): String =
         "capture" -> "Frida Python"
         "server" -> "frida-server"
         "gadget" -> "Gadget"
-        "proxy" -> "mitmproxy Python"
+        "proxy" -> tr("GoProxy · bundled")
+        "vpn-proxy" -> tr("mitmproxy Python · WireGuard only")
         "wireguard" -> "WireGuard APK"
         else -> id
     }
@@ -87,6 +90,7 @@ object ToolPolicy {
             "fridaTools" to "frida-tools",
             "mitmproxy" to "mitmproxy",
             "mitmproxyRs" to "mitmproxy_rs",
+            "goproxy" to "GoProxy",
             "adb" to "ADB / Platform Tools",
             "wireguard" to "WireGuard Android",
         )
@@ -194,6 +198,13 @@ object ToolInspector {
 
     suspend fun inspect(config: Settings): List<ToolFinding> {
         val findings = mutableListOf<ToolFinding>()
+        try {
+            findings += ToolFinding("goproxy", BundledProxy.version(), tr("Bundled with the app. No Python, pip or WinDivert required."))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            findings += ToolFinding("goproxy", null, e.message.orEmpty(), true)
+        }
         try {
             val result = Adb(config).run("version", timeout = 10000).requireSuccess()
             findings +=

@@ -9,6 +9,8 @@ on:
       - 'docs/releases/**'
       - 'docs/README-FIRST.md'
       - 'src/**'
+      - 'proxy/**'
+      - 'build.gradle.kts'
   workflow_dispatch:
 
 env:
@@ -52,6 +54,10 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.4'
+          cache-dependency-path: proxy/go.sum
       - uses: actions/setup-python@v5
         with:
           python-version: '3.14'

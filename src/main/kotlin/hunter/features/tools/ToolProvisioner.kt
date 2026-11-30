@@ -9,6 +9,7 @@ import hunter.core.StreamingProcess
 import hunter.core.parseObject
 import hunter.core.tr
 import hunter.features.settings.Settings
+import hunter.features.traffic.BundledProxy
 import java.io.File
 import java.nio.file.Files
 import kotlinx.coroutines.*
@@ -33,14 +34,14 @@ object ToolProvisioner {
     }
 
     private val bundleComponents = listOf("capture", "server", "gadget", "proxy", "wireguard")
-    private val pythonPackages = setOf("capture", "proxy")
+    private val pythonPackages = setOf("capture", "vpn-proxy")
 
     fun expand(components: List<String>): List<String> =
         components.flatMap {
             when (it) {
                 "all" -> listOf("adb", "python") + bundleComponents
                 "frida" -> listOf("capture", "server", "gadget")
-                "adb", "python", in bundleComponents -> listOf(it)
+                "adb", "python", "vpn-proxy", in bundleComponents -> listOf(it)
                 else -> error("Unknown tool component: $it")
             }
         }.distinct()
@@ -54,6 +55,7 @@ object ToolProvisioner {
             appendLine(tr("Components: {0}", selected.joinToString { componentTitle(it) }))
             val method =
                 when {
+                    selected.all { it == "proxy" } -> tr("Bundled with the app. No Python, pip or WinDivert required.")
                     selected.all { it == "adb" || it == "wireguard" } -> tr("Direct native archive (no Python)")
                     else -> tr(options.method.key)
                 }
@@ -195,8 +197,12 @@ object ToolProvisioner {
         if ("adb" in selected) step("adb") {
             config = config.copy(adb = ToolDownloads.installAdb(config, progress))
         }
+        if ("proxy" in selected) step("proxy") {
+            check(BundledProxy.version() == BundledProxy.VERSION)
+            log(tr("Bundled with the app. No Python, pip or WinDivert required."))
+        }
 
-        val assets = selected.filter { it in bundleComponents && it != "wireguard" }
+        val assets = selected.filter { it in bundleComponents && it !in listOf("proxy", "wireguard") || it == "vpn-proxy" }
         val packagesRequested = assets.any { it in pythonPackages }
         val nativeRequested = assets.any { it !in pythonPackages }
         var helper = if (assets.isNotEmpty() && "python" !in selected)
@@ -269,7 +275,7 @@ object ToolProvisioner {
             "-u",
             File(AppFiles.runtime, "tool-setup/setup_tools.py").absolutePath,
             "--action", "download",
-            "--component", name,
+            "--component", if (name == "vpn-proxy") "proxy" else name,
             "--root", config.tools,
         )
         for (id in listOf("frida", "fridaTools", "mitmproxy", "mitmproxyRs", "wireguard"))

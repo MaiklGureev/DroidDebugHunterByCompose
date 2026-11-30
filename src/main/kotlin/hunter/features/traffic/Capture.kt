@@ -188,13 +188,18 @@ class CaptureSession(
 
     override suspend fun start() {
         val relevantTools =
-            setOf("python", "adb") +
-                if (mode == CaptureMode.Proxy || mode == CaptureMode.Vpn)
-                    setOf("mitmproxy", "mitmproxyRs")
-                else setOf("frida", "fridaTools")
-        ToolInspector.inspect(settings)
-            .filter { it.id in relevantTools && it.warning }
-            .forEach { log(it.summary) }
+            setOf("adb") + when (mode) {
+                CaptureMode.Proxy -> setOf("goproxy")
+                CaptureMode.Vpn -> setOf("python", "mitmproxy", "mitmproxyRs")
+                else -> setOf("python", "frida", "fridaTools")
+            }
+        if (mode == CaptureMode.Proxy) {
+            check(BundledProxy.version() == BundledProxy.VERSION)
+        } else {
+            ToolInspector.inspect(settings)
+                .filter { it.id in relevantTools && it.warning }
+                .forEach { log(it.summary) }
+        }
         check(adb.device(serial, "get-state").requireSuccess() == "device") {
             tr("Device unauthorized / unavailable")
         }
@@ -204,7 +209,11 @@ class CaptureSession(
         }
         dataLock = withContext(Dispatchers.IO) { CaptureLock() }
         val args =
-            if (mode == CaptureMode.Proxy || mode == CaptureMode.Vpn) {
+            if (mode == CaptureMode.Proxy) {
+                prepareAssets(settings, locked = true)
+                val port = withContext(Dispatchers.IO) { ServerSocket(0).use { it.localPort } }
+                BundledProxy.command(port)
+            } else if (mode == CaptureMode.Vpn) {
                 prepareAssets(settings, if (mode == CaptureMode.Vpn) app else null, locked = true)
                 val port =
                     if (mode == CaptureMode.Vpn)
@@ -431,6 +440,7 @@ class CaptureSession(
             withContext(Dispatchers.IO) {
                 val lock = if (!locked) CaptureLock() else null
                 try {
+                    if (app == null) return@withContext BundledProxy.prepare()
                     val args =
                         mutableListOf(
                             settings.pythonCommand,

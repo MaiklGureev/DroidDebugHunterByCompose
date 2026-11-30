@@ -1,4 +1,8 @@
 {
+  "GoProxy · bundled": "GoProxy · встроен в приложение",
+  "mitmproxy Python · WireGuard only": "mitmproxy Python · только для WireGuard",
+  "Bundled with the app. No Python, pip or WinDivert required.": "Входит в приложение. Python, pip и WinDivert не требуются.",
+  "Bundled version: {0}": "Встроенная версия: {0}",
   "\n\nConfirm installation on the phone. The app must trust user CAs; pinning may block HTTPS.": "\n\nПодтвердите установку на телефоне. Приложение должно доверять пользовательским CA; pinning может блокировать HTTPS.",
   "\n\n[Showing the first 512 KB. Save the file for full output.]": "\n\n[Показаны первые 512 КБ. Сохраните файл для полного просмотра.]",
   " and VPN profile": " и VPN-профиль",

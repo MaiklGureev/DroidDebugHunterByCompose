@@ -198,10 +198,10 @@ class ToolchainTest {
                 adbArchive = File(root, "missing-platform-tools.zip").path,
             ),
         )
-        val result = ToolProvisioner.prepare(config, listOf("adb", "python", "proxy", "wireguard"), {}, {})
+        val result = ToolProvisioner.prepare(config, listOf("adb", "python", "proxy", "vpn-proxy", "wireguard"), {}, {})
         assertEquals(
             mapOf("adb" to ToolStepState.Failed, "python" to ToolStepState.Failed,
-                "proxy" to ToolStepState.Skipped, "wireguard" to ToolStepState.Prepared),
+                "proxy" to ToolStepState.Prepared, "vpn-proxy" to ToolStepState.Skipped, "wireguard" to ToolStepState.Prepared),
             result.steps.associate { it.component to it.state },
         )
         assertEquals(config.python, result.config.python)
