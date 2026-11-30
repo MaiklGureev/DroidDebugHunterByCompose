@@ -412,6 +412,8 @@
   "Restoring proxy": "Restoring proxy",
   "Could not restore the Android debug app": "Could not restore the Android debug app",
   "Timed out restoring the Android debug app": "Timed out restoring the Android debug app",
+  "Restored Android debugger settings on {0}": "Restored Android debugger settings on {0}",
+  "Unexpected Android debugger settings": "Unexpected Android debugger settings",
   "Results open in a separate window. Copy or save them as UTF-8.": "Results open in a separate window. Copy or save them as UTF-8.",
   "Retry unfinished components": "Retry unfinished components",
   "Revoke": "Revoke",

@@ -412,6 +412,8 @@
   "Restoring proxy": "Восстановление прокси",
   "Could not restore the Android debug app": "Не удалось восстановить настройки отладки Android",
   "Timed out restoring the Android debug app": "Истекло время восстановления настроек отладки Android",
+  "Restored Android debugger settings on {0}": "Настройки отладки Android восстановлены на {0}",
+  "Unexpected Android debugger settings": "Неожиданный ответ Android о настройках отладки",
   "Results open in a separate window. Copy or save them as UTF-8.": "Результат открывается в отдельном окне. Его можно скопировать или сохранить в UTF-8.",
   "Retry unfinished components": "Повторить незавершённые шаги",
   "Revoke": "Отозвать",

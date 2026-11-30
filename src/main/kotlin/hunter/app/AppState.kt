@@ -12,6 +12,7 @@ import hunter.features.settings.Settings
 import hunter.features.settings.SettingsViewModel
 import hunter.features.tools.ToolSetupViewModel
 import hunter.features.traffic.CaptureMode
+import hunter.features.traffic.GadgetDebugRecovery
 import hunter.features.traffic.TrafficViewModel
 import java.io.File
 import kotlinx.coroutines.*
@@ -88,6 +89,7 @@ class AppState(
     var busy by mutableStateOf("")
         private set
 
+    private val gadgetRecovery = GadgetDebugRecovery()
     val connection: ConnectionViewModel =
         ConnectionViewModel(
             settings = { settings.uiState.value },
@@ -101,6 +103,8 @@ class AppState(
             showStatus = { status = it },
             showError = { error = it },
             showOutput = { title, text -> outputs += OutputWindow(title = title, text = text) },
+            hasPendingDebuggerRecovery = gadgetRecovery::hasPending,
+            recoverDebugger = { config, devices -> gadgetRecovery.restoreConnected(config, devices, ::report) },
         )
 
     val traffic: TrafficViewModel =

@@ -39,6 +39,8 @@ Frida client/server/Gadget must share the same version (target 17.30.0) and matc
 
 On some Android 16 devices, the Java bridge bundled with frida-tools 14.13.1 can crash the inspected app during garbage collection in OkHttp mode. Use Native TLS when this happens. [Frida Java bridge issue](https://github.com/frida-packages/frida-java-bridge/issues/387)
 
+If ADB disconnects during a Gadget launch, DroidDebugHunter retries restoring the debugger settings when the same device is authorized again, including after an application restart.
+
 ## Inspect requests
 
 Filters and sorting apply to accumulated traffic and HAR. Double-click, Enter or Details (`Детали`) opens a separate request window; compare multiple windows if needed. Inspect headers, request, response, cURL and diagnostics supplied by the engine. The window receives later updates for its request.

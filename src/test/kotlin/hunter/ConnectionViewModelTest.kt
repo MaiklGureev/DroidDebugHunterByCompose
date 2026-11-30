@@ -17,6 +17,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
@@ -122,13 +123,45 @@ class ConnectionViewModelTest {
         assertNull(connection.uiState.value.fridaDiagnosis)
     }
 
+    @Test
+    fun `pending debugger recovery checks for a returning device with auto refresh disabled`() = runTest {
+        val device = Device("usb-123", "device")
+        var pending = true
+        val refreshes = mutableListOf<List<Device>>()
+        val harness = Harness(
+            this,
+            initialSettings = Settings(tools = "unused", autoRefresh = false),
+            hasPendingDebuggerRecovery = { pending },
+            recoverDebugger = { connected ->
+                refreshes += connected
+                if (device in connected) pending = false
+            },
+        )
+        backgroundScope.launch { harness.connection.autoRefresh { true } }
+        advanceTimeBy(5000)
+        runCurrent()
+        assertEquals(listOf(emptyList()), refreshes)
+
+        harness.devices = listOf(device)
+        advanceTimeBy(5000)
+        runCurrent()
+        assertEquals(listOf(emptyList(), listOf(device)), refreshes)
+
+        advanceTimeBy(5000)
+        runCurrent()
+        assertEquals(2, refreshes.size)
+    }
+
     private class Harness(
         scope: CoroutineScope,
         wireless: suspend (Settings, String, String) -> String = { _, _, _ -> error("Unexpected Wi-Fi request") },
         discover: suspend (Settings) -> List<String> = { emptyList() },
         diagnose: suspend (Device?, CaptureMode?) -> FridaDiagnosis = { _, _ -> error("Unexpected Frida probe") },
+        initialSettings: Settings = Settings(tools = "unused"),
+        hasPendingDebuggerRecovery: suspend () -> Boolean = { false },
+        recoverDebugger: suspend (List<Device>) -> Unit = {},
     ) {
-        var settings = Settings(tools = "unused")
+        var settings = initialSettings
             private set
         var devices = emptyList<Device>()
         var streamStops = 0
@@ -150,6 +183,8 @@ class ConnectionViewModelTest {
             connectWireless = wireless,
             discoverAddresses = discover,
             probeFrida = { _, device, _, mode, _ -> diagnose(device, mode) },
+            hasPendingDebuggerRecovery = hasPendingDebuggerRecovery,
+            recoverDebugger = { _, devices -> recoverDebugger(devices) },
         )
     }
 }

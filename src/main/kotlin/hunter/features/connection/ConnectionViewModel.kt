@@ -79,6 +79,8 @@ class ConnectionViewModel internal constructor(
     private val probeFrida: suspend (
         Settings, Device?, AndroidApp?, CaptureMode?, (String) -> Unit,
     ) -> FridaDiagnosis = ::diagnoseFrida,
+    private val hasPendingDebuggerRecovery: suspend () -> Boolean = { false },
+    private val recoverDebugger: suspend (Settings, List<Device>) -> Unit = { _, _ -> },
 ) {
     private val state = MutableStateFlow(ConnectionUiState())
     val uiState: StateFlow<ConnectionUiState> = state.asStateFlow()
@@ -92,7 +94,7 @@ class ConnectionViewModel internal constructor(
     internal suspend fun autoRefresh(canRefresh: () -> Boolean) {
         while (currentCoroutineContext().isActive) {
             delay(5000)
-            if (canRefresh() && settings().autoRefresh) refreshDevices()
+            if (canRefresh() && (settings().autoRefresh || hasPendingDebuggerRecovery())) refreshDevices()
         }
     }
 
@@ -112,6 +114,7 @@ class ConnectionViewModel internal constructor(
                 showStatus(message)
                 report(message)
             }
+            recoverDebugger(config, devices)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

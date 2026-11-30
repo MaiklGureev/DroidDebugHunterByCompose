@@ -25,6 +25,7 @@ import java.net.ServerSocket
 import java.nio.channels.FileChannel
 import java.nio.channels.FileLock
 import java.nio.file.StandardOpenOption
+import java.util.concurrent.Semaphore
 import kotlinx.coroutines.*
 
 enum class CaptureMode(private val titleKey: String, private val hintKey: String) {
@@ -63,28 +64,40 @@ enum class CaptureMode(private val titleKey: String, private val hintKey: String
 internal const val WIREGUARD_TUNNEL = "ddh"
 internal const val WIREGUARD_PROFILE = "$WIREGUARD_TUNNEL.conf"
 
-class CaptureLock : AutoCloseable {
-    private val channel =
-        FileChannel.open(
-            File(AppFiles.capture, "compose-session.lock").toPath(),
-            StandardOpenOption.CREATE,
-            StandardOpenOption.WRITE,
-        )
-    private val lock: FileLock
-
-    init {
-        lock =
-            try {
-                channel.tryLock() ?: error(tr("Another session is using the capture store"))
-            } catch (e: Exception) {
-                channel.close()
-                throw e
-            }
+class CaptureLock private constructor(private val channel: FileChannel, private val lock: FileLock) : AutoCloseable {
+    override fun close() {
+        try {
+            channel.use { lock.release() }
+        } finally {
+            inProcess.release()
+        }
     }
 
-    override fun close() {
-        lock.release()
-        channel.close()
+    companion object {
+        // Avoid opening a second channel for the same lock in this JVM.
+        private val inProcess = Semaphore(1)
+
+        fun acquire(): CaptureLock = tryAcquire() ?: error(tr("Another session is using the capture store"))
+
+        fun tryAcquire(): CaptureLock? {
+            if (!inProcess.tryAcquire()) return null
+            var acquired: CaptureLock? = null
+            try {
+                val channel = FileChannel.open(
+                    File(AppFiles.capture, "compose-session.lock").toPath(),
+                    StandardOpenOption.CREATE,
+                    StandardOpenOption.WRITE,
+                )
+                try {
+                    acquired = channel.tryLock()?.let { CaptureLock(channel, it) }
+                    return acquired
+                } finally {
+                    if (acquired == null) channel.close()
+                }
+            } finally {
+                if (acquired == null) inProcess.release()
+            }
+        }
     }
 }
 
@@ -182,8 +195,8 @@ class CaptureSession(
     private var reader: Job? = null
     private var proxy: ProxyLease? = null
     private var forward: FridaForward? = null
+    private val gadgetRecovery = GadgetDebugRecovery()
     private var gadgetDebugState: GadgetDebugState? = null
-    private var gadgetReady = false
     private var dataLock: CaptureLock? = null
     @Volatile private var stopping = false
     private val ready = CompletableDeferred<Unit>()
@@ -217,7 +230,10 @@ class CaptureSession(
             requireNotNull(app) { tr("Select an app") }
             adb.validateApp(serial, app)
         }
-        dataLock = withContext(Dispatchers.IO) { CaptureLock() }
+        withContext(Dispatchers.IO) { dataLock = CaptureLock.acquire() }
+        if (mode.isFrida && settings.gadget) {
+            check(restoreGadgetDebugState()) { tr("Could not restore the Android debug app") }
+        }
         val args =
             if (mode == CaptureMode.Proxy) {
                 prepareAssets(settings, locked = true)
@@ -309,7 +325,9 @@ class CaptureSession(
                             ?: emptyList())
             }
         if (mode.isFrida && settings.gadget) {
-            gadgetDebugState = GadgetDebugState.save(checkNotNull(app)) { adb.shell(serial, it) }
+            val state = GadgetDebugState.save(checkNotNull(app)) { adb.shell(serial, it) }
+            gadgetDebugState = state
+            gadgetRecovery.remember(serial, state)
         }
         val owned =
             StreamingProcess.start(
@@ -392,7 +410,7 @@ class CaptureSession(
         withTimeout(45000) { ready.await() }
         check(reader?.isActive == true) { tr("The engine exited after confirming readiness") }
         gadgetDebugState?.let { state ->
-            gadgetReady = true
+            gadgetRecovery.remember(serial, state.copy(interrupted = false))
             if (state.canRestoreWhileAttached && restoreGadgetDebugState()) gadgetDebugState = null
         }
         if (mode == CaptureMode.Proxy) {
@@ -403,7 +421,7 @@ class CaptureSession(
 
     private suspend fun restoreGadgetDebugState(): Boolean = try {
         withTimeoutOrNull(10000) {
-            gadgetDebugState?.restore(stopInterruptedLaunch = !gadgetReady)
+            gadgetRecovery.restore(serial) { adb.shell(serial, it) }
             true
         } ?: error(tr("Timed out restoring the Android debug app"))
     } catch (e: CancellationException) {
@@ -481,7 +499,7 @@ class CaptureSession(
             locked: Boolean = false,
         ): String =
             withContext(Dispatchers.IO) {
-                val lock = if (!locked) CaptureLock() else null
+                val lock = if (!locked) CaptureLock.acquire() else null
                 try {
                     if (app == null) BundledProxy.prepare()
                     else BundledProxy.prepare(profile(app, settings), endpoint(settings), app.packageName)

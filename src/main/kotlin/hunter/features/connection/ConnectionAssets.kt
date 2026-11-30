@@ -82,7 +82,7 @@ internal object ConnectionAssets {
     }
 
     suspend fun backup() = withContext(Dispatchers.IO) {
-        CaptureLock().use {
+        CaptureLock.acquire().use {
             val backup = File(AppFiles.data, "capture-backup-${System.currentTimeMillis()}").apply { mkdirs() }
             for (name in listOf("proxy", "vpn")) {
                 val source = File(AppFiles.capture, name)
