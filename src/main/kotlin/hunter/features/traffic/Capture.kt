@@ -440,32 +440,8 @@ class CaptureSession(
             withContext(Dispatchers.IO) {
                 val lock = if (!locked) CaptureLock() else null
                 try {
-                    if (app == null) return@withContext BundledProxy.prepare()
-                    val args =
-                        mutableListOf(
-                            settings.pythonCommand,
-                            "-u",
-                            agent("capture_setup.py"),
-                            "--root",
-                            AppFiles.capture.absolutePath,
-                        )
-                    if (app != null) {
-                        val profile = profile(app, settings)
-                        args +=
-                            listOf(
-                                "--keys",
-                                File(profile, "keys.json").absolutePath,
-                                "--config",
-                                File(profile, WIREGUARD_PROFILE).absolutePath,
-                                "--metadata",
-                                File(profile, "metadata.json").absolutePath,
-                                "--endpoint",
-                                endpoint(settings),
-                                "--package",
-                                app.packageName,
-                            )
-                    }
-                    Processes.run(args, settings.environment("proxy"), 45000).requireSuccess()
+                    if (app == null) BundledProxy.prepare()
+                    else BundledProxy.prepare(profile(app, settings), endpoint(settings), app.packageName)
                 } finally {
                     lock?.close()
                 }

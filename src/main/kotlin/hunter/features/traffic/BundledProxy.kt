@@ -36,10 +36,16 @@ object BundledProxy {
         return VERSION
     }
 
-    suspend fun prepare(): String = Processes.run(
-        listOf(executable().absolutePath, "--prepare", "--confdir", File(AppFiles.capture, "proxy").absolutePath),
-        timeoutMs = 45000,
-    ).requireSuccess()
+    suspend fun prepare(profile: File? = null, endpoint: String = "", packageName: String = ""): String {
+        val args = mutableListOf(executable().absolutePath, "--prepare", "--confdir", File(AppFiles.capture, "proxy").absolutePath)
+        if (profile != null) args += listOf(
+            "--keys", File(profile, "keys.json").absolutePath,
+            "--config", File(profile, WIREGUARD_PROFILE).absolutePath,
+            "--metadata", File(profile, "metadata.json").absolutePath,
+            "--endpoint", endpoint, "--package", packageName,
+        )
+        return Processes.run(args, timeoutMs = 45000).requireSuccess()
+    }
 
     suspend fun command(port: Int): List<String> = listOf(
         executable().absolutePath, "--confdir", File(AppFiles.capture, "proxy").absolutePath,

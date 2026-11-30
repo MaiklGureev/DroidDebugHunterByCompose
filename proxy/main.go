@@ -198,6 +198,11 @@ func newProxy(ca tls.Certificate, transport *http.Transport, emit func(event)) *
 func run() error {
 	version := flag.Bool("version", false, "Print bundled engine version")
 	prepare := flag.Bool("prepare", false, "Prepare CA without listening")
+	keys := flag.String("keys", "", "WireGuard keys file for offline profile preparation")
+	config := flag.String("config", "", "WireGuard profile output")
+	metadata := flag.String("metadata", "", "WireGuard metadata output")
+	endpoint := flag.String("endpoint", "", "VPN host:port")
+	pkg := flag.String("package", "", "Android package included in the VPN")
 	directory := flag.String("confdir", "", "Private certificate directory")
 	port := flag.Int("port", 0, "Loopback TCP port")
 	upstream := flag.String("upstream-ca", "", "Additional trusted upstream CA PEM")
@@ -214,7 +219,15 @@ func run() error {
 		return err
 	}
 	if *prepare {
-		return json.NewEncoder(os.Stdout).Encode(event{"certificateFingerprint": strings.ToUpper(fingerprint)})
+		result := event{"certificateFingerprint": strings.ToUpper(fingerprint)}
+		if *keys != "" || *config != "" || *metadata != "" || *endpoint != "" || *pkg != "" {
+			profileHash, e := prepareVPN(*keys, *config, *metadata, *endpoint, *pkg)
+			if e != nil {
+				return e
+			}
+			result["profileFingerprint"] = profileHash
+		}
+		return json.NewEncoder(os.Stdout).Encode(result)
 	}
 	if *port < 1 || *port > 65535 {
 		return fmt.Errorf("invalid loopback TCP port")

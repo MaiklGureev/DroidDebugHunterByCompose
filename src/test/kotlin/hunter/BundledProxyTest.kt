@@ -24,6 +24,20 @@ import org.junit.jupiter.api.io.TempDir
 
 class BundledProxyTest {
     @Test
+    fun `VPN preparation uses bundled native code without Python or mitmproxy`(@TempDir dir: Path) = runBlocking {
+        val args = listOf(BundledProxy.executable().absolutePath, "--prepare", "--confdir", dir.resolve("proxy").toString(),
+            "--keys", dir.resolve("keys.json").toString(), "--config", dir.resolve("profile.conf").toString(),
+            "--metadata", dir.resolve("metadata.json").toString(), "--endpoint", "127.0.0.1:51820", "--package", "com.example.test")
+        val first = hunter.core.Processes.run(args, mapOf("PYTHONHOME" to "nonexistent-python", "GOROOT" to "nonexistent-go")).requireSuccess()
+        val keys = dir.resolve("keys.json").toFile().readText()
+        assertTrue(parseObject(first).text("profileFingerprint").isNotBlank())
+        assertTrue(dir.resolve("profile.conf").toFile().readText().contains("IncludedApplications = com.example.test"))
+        hunter.core.Processes.run(args).requireSuccess()
+        assertEquals(keys, dir.resolve("keys.json").toFile().readText())
+        assertFalse(first.contains("server_key") || first.contains("client_key"))
+    }
+
+    @Test
     fun `ordinary proxy preparation is offline and independent of Python`(@TempDir dir: Path) = runBlocking {
         assertEquals(listOf("proxy"), CaptureMode.Proxy.toolComponents(false))
         assertEquals(listOf("python", "vpn-proxy", "wireguard"), CaptureMode.Vpn.toolComponents(false))
