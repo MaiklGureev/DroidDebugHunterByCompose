@@ -157,6 +157,30 @@ class ProcessTest {
     }
 
     @Test
+    fun `streaming client drains final lines without waiting for inherited pipe handles`(@TempDir directory: Path) = runBlocking {
+        val childPid = directory.resolve("child-pid.txt").toFile()
+        val childReady = directory.resolve("child-ready.txt").toFile()
+        val stream = StreamingProcess.start(
+            command("exit-with-inherited-pipes", childPid.path, *command("sleep", childReady.path).toTypedArray()),
+            terminateDescendants = false,
+        )
+        val stdout = mutableListOf<String>()
+        val stderr = mutableListOf<String>()
+        try {
+            val code = withTimeout(6000) { stream.read({ stdout += it }, { stderr += it }) }
+            assertEquals(0, code)
+            assertEquals(listOf("parent final output · Юникод ✓"), stdout)
+            assertEquals(listOf("parent final error"), stderr)
+            assertTrue(ProcessHandle.of(childPid.readText().toLong()).map { it.isAlive }.orElse(false))
+        } finally {
+            if (childPid.isFile) ProcessHandle.of(childPid.readText().toLong()).ifPresent {
+                it.destroyForcibly()
+                it.onExit().get(5, TimeUnit.SECONDS)
+            }
+        }
+    }
+
+    @Test
     fun `timeout kills owned process and returns promptly`() = runBlocking {
         val file = File.createTempFile("ddhc-pid", ".txt").apply { deleteOnExit() }
         val start = System.nanoTime()

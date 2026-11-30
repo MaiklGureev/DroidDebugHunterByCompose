@@ -94,6 +94,17 @@ object Processes {
 
     private suspend fun readLimited(stream: InputStream, process: Process, limit: Int): String {
         val result = ByteArrayOutputStream()
+        drain(stream, process) { buffer, count ->
+            if (result.size() < limit) result.write(buffer, 0, minOf(count, limit - result.size()))
+        }
+        return result.toString(Charsets.UTF_8)
+    }
+
+    internal suspend fun drain(
+        stream: InputStream,
+        process: Process,
+        consume: suspend (ByteArray, Int) -> Unit,
+    ) {
         val buffer = ByteArray(8192)
         var exitDeadline: Long? = null
         while (true) {
@@ -104,7 +115,7 @@ object Processes {
             if (available > 0) {
                 val n = stream.read(buffer, 0, minOf(buffer.size, available))
                 if (n < 0) break
-                if (result.size() < limit) result.write(buffer, 0, minOf(n, limit - result.size()))
+                consume(buffer, n)
             } else if (!process.isAlive) {
                 // Allow a bounded final drain after exit, including launcher/reaper races.
                 // Descendants can hold the handles indefinitely, so EOF is not required.
@@ -115,7 +126,6 @@ object Processes {
             }
             if (exitDeadline != null && System.nanoTime() >= exitDeadline) break
         }
-        return result.toString(Charsets.UTF_8)
     }
 }
 
@@ -132,29 +142,17 @@ class StreamingProcess(
             try {
                 coroutineScope {
                     launch {
-                        process.errorStream.bufferedReader(Charsets.UTF_8).use { reader ->
-                            while (isActive) {
-                                val line = runInterruptible { reader.readLine() } ?: break
-                                onError(line)
-                            }
-                        }
+                        process.errorStream.use { readLines(it, onError) }
                     }
-                    val output = async {
-                        process.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
-                            while (isActive) {
-                                val line = runInterruptible { reader.readLine() } ?: break
-                                onOutput(line)
-                            }
-                        }
+                    launch {
+                        process.inputStream.use { readLines(it, onOutput) }
                     }
                     try {
-                        output.await()
                         runInterruptible { process.waitFor() }.also { code ->
                             currentCoroutineContext()[ApplicationLog]
                                 ?.debug("process", "Streaming PID ${process.pid()} exited with code $code")
                         }
                     } finally {
-                        // Close the pipes before coroutineScope waits for the stderr reader.
                         if (!isActive) Processes.kill(process, terminateDescendants)
                     }
                 }
@@ -162,6 +160,28 @@ class StreamingProcess(
                 Processes.reap(process, terminateDescendants)
             }
         }
+
+    private suspend fun readLines(stream: InputStream, onLine: suspend (String) -> Unit) {
+        val line = ByteArrayOutputStream()
+        var afterCarriageReturn = false
+        Processes.drain(stream, process) { buffer, count ->
+            var start = 0
+            for (index in 0 until count) {
+                val byte = buffer[index]
+                val newline = byte == '\n'.code.toByte()
+                val carriageReturn = byte == '\r'.code.toByte()
+                if (newline || carriageReturn) {
+                    line.write(buffer, start, index - start)
+                    if (!newline || !afterCarriageReturn) onLine(line.toString(Charsets.UTF_8))
+                    line.reset()
+                    start = index + 1
+                }
+                afterCarriageReturn = carriageReturn
+            }
+            line.write(buffer, start, count - start)
+        }
+        if (line.size() > 0) onLine(line.toString(Charsets.UTF_8))
+    }
 
     suspend fun stop(cooperative: Boolean = true) =
         withContext(Dispatchers.IO + NonCancellable) {
