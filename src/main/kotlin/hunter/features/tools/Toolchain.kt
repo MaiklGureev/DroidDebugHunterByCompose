@@ -103,7 +103,7 @@ object ToolPolicy {
 
     fun validate(versions: Map<String, String>) {
         require(ids.all { validDownloadVersion(it, versions[it].orEmpty()) }) {
-            tr("Enter numeric tool versions, for example 3.14.10 or 17.26.2.")
+            tr("Enter numeric tool versions, for example 3.14.10 or 17.30.0.")
         }
     }
 

@@ -14,14 +14,14 @@ HAR analysis needs no external tools. Java and GoProxy are included in native pa
 
 ## Target versions and alternatives
 
-The reference configuration is recorded in `tool-setup/tool-versions.json` (reviewed 2026-11-27). These are targets, not a guarantee for every Android firmware or app.
+The reference configuration is recorded in `tool-setup/tool-versions.json` (reviewed 2026-12-01). These are targets, not a guarantee for every Android firmware or app.
 
 | Component | Target | Compatibility / use |
 | --- | --- | --- |
 | GoProxy | 1.9.2 | Bundled HTTP(S) engine, without Python or WinDivert. Updated with the application. |
 | Python | 3.14.10, 64-bit | The target proxy requires Python 3.12+. Other Python versions are allowed; package metadata, APIs and native wheel availability determine whether they work. |
 | ADB / Platform Tools | 37.0.3 | Other SDK/PATH/portable versions are allowed. Older ADB may lack wireless pairing or other commands. Keep libraries, `NOTICE.txt` and `source.properties` together. |
-| Frida client / server / Gadget | 17.26.2 | Alternative versions are allowed, but client/server/Gadget must match each other and Android ABI. Root is required for the ordinary server scenario; Gadget needs a compatible debuggable app. |
+| Frida client / server / Gadget | 17.30.0 | Alternative versions are allowed, but client/server/Gadget must match each other and Android ABI. Root is required for the ordinary server scenario; Gadget needs a compatible debuggable app. |
 | frida-tools | 14.13.1 | This version requires Frida >=17.26.0,<18.0.0. For older/newer Frida choose compatible frida-tools too; the package resolver checks dependencies. |
 | mitmproxy | 12.3.1 | Requires Python >=3.12. Alternative releases may have different Python/API requirements. |
 | mitmproxy_rs | 0.12.15 | The target mitmproxy requires >=0.12.15,<0.13. Native wheels must match OS, CPU and Python. |
@@ -71,8 +71,8 @@ Cache layout:
 
 ```text
 adb/platform-tools_r37.0.3-win.zip          # darwin/linux on those hosts
-frida/frida-server-17.26.2-android-arm64.xz  # also arm, x86_64, x86
-frida/frida-gadget-17.26.2-android-arm64.so.xz
+frida/frida-server-17.30.0-android-arm64.xz  # also arm, x86_64, x86
+frida/frida-gadget-17.30.0-android-arm64.so.xz
 wireguard/com.wireguard.android-1.0.20260315.apk
 uv/uv-x86_64-pc-windows-msvc.zip            # matching host archive
 wheelhouse/capture/                        # wheels for Frida + dependencies
@@ -118,7 +118,7 @@ From the repository root, using the selected Python 3.11+:
 ```sh
 python3 prepare-tools.py --action init
 python3 prepare-tools.py --action download --component adb
-python3 prepare-tools.py --action download --component capture --version-frida 17.26.2 --version-fridaTools 14.13.1
+python3 prepare-tools.py --action download --component capture --version-frida 17.30.0 --version-fridaTools 14.13.1
 python3 prepare-tools.py --action download --component proxy --offline --cache /path/to/cache
 python3 prepare-tools.py --action check
 ```

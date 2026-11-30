@@ -14,14 +14,14 @@
 
 ## Целевые версии и альтернативы
 
-Базовая конфигурация записана в `tool-setup/tool-versions.json` (проверена 27.11.2026). Это целевые версии, а не гарантия работы на любой прошивке Android или в любом приложении.
+Базовая конфигурация записана в `tool-setup/tool-versions.json` (проверена 01.12.2026). Это целевые версии, а не гарантия работы на любой прошивке Android или в любом приложении.
 
 | Компонент | Целевая версия | Совместимость / назначение |
 | --- | --- | --- |
 | GoProxy | 1.9.2 | Встроенный HTTP(S)-движок, без Python и WinDivert. Обновляется вместе с приложением. |
 | Python | 3.14.10, 64-bit | Для целевого прокси нужен Python 3.12+. Другие версии разрешены; работоспособность зависит от метаданных пакетов, API и наличия нативных wheels. |
 | ADB / Platform Tools | 37.0.3 | Можно использовать другие версии из SDK/PATH или переносимого архива. Старый ADB может не поддерживать Wi-Fi pairing и другие команды. Сохраняйте библиотеки, `NOTICE.txt` и `source.properties`. |
-| Frida client / server / Gadget | 17.26.2 | Другие версии разрешены, но клиент, server и Gadget должны совпадать между собой и соответствовать ABI Android. Для обычного сервера нужен root, для Gadget — подходящее debuggable-приложение. |
+| Frida client / server / Gadget | 17.30.0 | Другие версии разрешены, но клиент, server и Gadget должны совпадать между собой и соответствовать ABI Android. Для обычного сервера нужен root, для Gadget — подходящее debuggable-приложение. |
 | frida-tools | 14.13.1 | Эта версия требует Frida >=17.26.0,<18.0.0. Для другой Frida выберите совместимые frida-tools; зависимости проверит менеджер пакетов. |
 | mitmproxy | 12.3.1 | Требует Python >=3.12. У других выпусков могут отличаться требования к Python и API. |
 | mitmproxy_rs | 0.12.15 | Для целевого mitmproxy нужен >=0.12.15,<0.13. Wheels должны соответствовать ОС, CPU и Python. |
@@ -71,8 +71,8 @@
 
 ```text
 adb/platform-tools_r37.0.3-win.zip          # darwin/linux для этих ОС
-frida/frida-server-17.26.2-android-arm64.xz  # также arm, x86_64, x86
-frida/frida-gadget-17.26.2-android-arm64.so.xz
+frida/frida-server-17.30.0-android-arm64.xz  # также arm, x86_64, x86
+frida/frida-gadget-17.30.0-android-arm64.so.xz
 wireguard/com.wireguard.android-1.0.20260315.apk
 uv/uv-x86_64-pc-windows-msvc.zip            # архив для вашей ОС/CPU
 wheelhouse/capture/                        # wheels Frida и зависимостей
@@ -118,7 +118,7 @@ tools/
 ```sh
 python3 prepare-tools.py --action init
 python3 prepare-tools.py --action download --component adb
-python3 prepare-tools.py --action download --component capture --version-frida 17.26.2 --version-fridaTools 14.13.1
+python3 prepare-tools.py --action download --component capture --version-frida 17.30.0 --version-fridaTools 14.13.1
 python3 prepare-tools.py --action download --component proxy --offline --cache /path/to/cache
 python3 prepare-tools.py --action check
 ```

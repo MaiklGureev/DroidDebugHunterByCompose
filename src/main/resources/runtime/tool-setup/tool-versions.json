@@ -1,8 +1,8 @@
 {
-  "verifiedOn": "2026-11-27",
+  "verifiedOn": "2026-12-01",
   "python": "3.14.10",
   "pythonMinimumProxy": "3.12",
-  "frida": "17.26.2",
+  "frida": "17.30.0",
   "fridaTools": "14.13.1",
   "mitmproxy": "12.3.1",
   "mitmproxyRs": "0.12.15",

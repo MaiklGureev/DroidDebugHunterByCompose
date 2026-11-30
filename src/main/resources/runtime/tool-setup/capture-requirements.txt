@@ -1,4 +1,4 @@
-frida==17.26.2
+frida==17.30.0
 frida-tools==14.13.1
 colorama==0.4.6
 prompt-toolkit==3.0.53

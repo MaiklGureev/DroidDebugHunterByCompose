@@ -15,7 +15,7 @@ This document lists component sources and notice locations. The project's own co
 | JUnit | Tests only: [JUnit](https://github.com/junit-team/junit5) |
 | JDK / JRE | Installed by the developer; jpackage includes the selected JDK's runtime and notices |
 | Android SDK Platform Tools | Local ADB and libraries: [official downloads](https://developer.android.com/tools/releases/platform-tools); retain `NOTICE.txt` and `source.properties` |
-| Frida / Gadget 17.26.2 | Python bindings, servers and Gadget: [Frida](https://github.com/frida/frida) |
+| Frida / Gadget 17.30.0 | Python bindings, servers and Gadget: [Frida](https://github.com/frida/frida) |
 | frida-tools 14.13.1 | OkHttp agent REPL: [frida-tools](https://github.com/frida/frida-tools) |
 | mitmproxy / mitmproxy_rs | Proxy and WireGuard server: [mitmproxy](https://github.com/mitmproxy/mitmproxy) |
 | WireGuard Android | Optional APK: [source](https://git.zx2c4.com/wireguard-android/), [downloads](https://download.wireguard.com/android-client/) |

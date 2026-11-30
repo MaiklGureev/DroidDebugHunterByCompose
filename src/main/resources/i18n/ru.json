@@ -625,7 +625,7 @@
   "Download is incomplete": "Файл загружен не полностью",
   "Downloading": "Загрузка",
   "Enter a numeric version": "Укажите числовую версию",
-  "Enter numeric tool versions, for example 3.14.10 or 17.26.2.": "Укажите числовые версии инструментов, например 3.14.10 или 17.26.2.",
+  "Enter numeric tool versions, for example 3.14.10 or 17.30.0.": "Укажите числовые версии инструментов, например 3.14.10 или 17.30.0.",
   "Existing uv executable (optional)": "Путь к установленному uv (необязательно)",
   "Installing / checking": "Установка / проверка",
   "Local ADB archive: {0}": "Локальный архив ADB: {0}",

@@ -15,7 +15,7 @@
 | JUnit | Только тесты: [JUnit](https://github.com/junit-team/junit5) |
 | JDK / JRE | Устанавливается разработчиком; jpackage включает runtime выбранного JDK и его уведомления |
 | Android SDK Platform Tools | Локальный ADB и DLL: [официальные загрузки](https://developer.android.com/tools/releases/platform-tools); сохраняются `NOTICE.txt` и `source.properties` |
-| Frida / Gadget 17.26.2 | Python bindings, серверы и Gadget: [Frida](https://github.com/frida/frida) |
+| Frida / Gadget 17.30.0 | Python bindings, серверы и Gadget: [Frida](https://github.com/frida/frida) |
 | frida-tools 14.13.1 | REPL для OkHttp-агента: [frida-tools](https://github.com/frida/frida-tools) |
 | mitmproxy / mitmproxy_rs | Прокси и WireGuard-сервер: [mitmproxy](https://github.com/mitmproxy/mitmproxy) |
 | WireGuard Android | Опциональный APK: [исходники](https://git.zx2c4.com/wireguard-android/), [загрузки](https://download.wireguard.com/android-client/) |

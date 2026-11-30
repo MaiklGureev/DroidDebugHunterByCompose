@@ -35,7 +35,9 @@ Choose a capture method and prepare it on **Connection**. For Frida or WireGuard
 
 For one app, choose WireGuard or Frida. **Selected app only** filters the traffic list by the exact package and compares device and UID when available. Turn it off to review other saved requests. **Set up WireGuard for one app** on the proxy screen opens the VPN setup.
 
-Frida client/server/Gadget must share the same version (target 17.26.2) and match the relevant ABI; other matching versions are allowed with warnings. VPN package attribution comes from the profile allowlist, not UID detection from packets. Avoid competing capture sessions for the same device. See [step-by-step setup](../setup/ANDROID_SETUP_GUIDE.en.md).
+Frida client/server/Gadget must share the same version (target 17.30.0) and match the relevant ABI; other matching versions are allowed with warnings. VPN package attribution comes from the profile allowlist, not UID detection from packets. Avoid competing capture sessions for the same device. See [step-by-step setup](../setup/ANDROID_SETUP_GUIDE.en.md).
+
+On some Android 16 devices, the Java bridge bundled with frida-tools 14.13.1 can crash the inspected app during garbage collection in OkHttp mode. Use Native TLS when this happens. [Frida Java bridge issue](https://github.com/frida-packages/frida-java-bridge/issues/387)
 
 ## Inspect requests
 

@@ -625,7 +625,7 @@
   "Download is incomplete": "Download is incomplete",
   "Downloading": "Downloading",
   "Enter a numeric version": "Enter a numeric version",
-  "Enter numeric tool versions, for example 3.14.10 or 17.26.2.": "Enter numeric tool versions, for example 3.14.10 or 17.26.2.",
+  "Enter numeric tool versions, for example 3.14.10 or 17.30.0.": "Enter numeric tool versions, for example 3.14.10 or 17.30.0.",
   "Existing uv executable (optional)": "Existing uv executable (optional)",
   "Installing / checking": "Installing / checking",
   "Local ADB archive: {0}": "Local ADB archive: {0}",
