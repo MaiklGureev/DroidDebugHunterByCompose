@@ -39,6 +39,7 @@ data class Settings(
         mapOf(
             "PYTHONIOENCODING" to "utf-8",
             "PYTHONUNBUFFERED" to "1",
+            "PYTHONNOUSERSITE" to "1",
             "NO_COLOR" to "1",
             "PYTHONPATH" to
                 (when (component) {

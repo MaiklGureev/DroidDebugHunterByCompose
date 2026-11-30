@@ -5,6 +5,7 @@ import io
 import json
 import lzma
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -23,6 +24,27 @@ def load(name):
 
 
 class ToolSetupTest(unittest.TestCase):
+    def pip_result(self, args):
+        if '--dest' in args:
+            folder = Path(args[args.index('--dest') + 1])
+            folder.mkdir(parents=True, exist_ok=True)
+            self.wheel(folder, 'fixture')
+        if '--target' in args:
+            Path(args[args.index('--target') + 1]).mkdir()
+        return subprocess.CompletedProcess(args, 0, stdout='', stderr='')
+
+    def wheel(self, folder, name, requires=(), tag='py3-none-any'):
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / f'{name}-1.0-{tag}.whl'
+        info = f'{name}-1.0.dist-info'
+        with zipfile.ZipFile(path, 'w') as archive:
+            metadata = f'Metadata-Version: 2.1\nName: {name}\nVersion: 1.0\n'
+            metadata += ''.join(f'Requires-Dist: {dependency}\n' for dependency in requires)
+            archive.writestr(info + '/METADATA', metadata)
+            archive.writestr(info + '/WHEEL', f'Wheel-Version: 1.0\nRoot-Is-Purelib: true\nTag: {tag}\n')
+            archive.writestr(info + '/RECORD', '')
+        return path
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix='ddhc-setup-test-')
         self.root = Path(self.temp.name)
@@ -68,15 +90,20 @@ class ToolSetupTest(unittest.TestCase):
         calls = []
         def run(args, **kwargs):
             calls.append(args)
-            if '--target' in args:
-                Path(args[args.index('--target') + 1]).mkdir()
+            return self.pip_result(args)
         versions = dict(self.setup.POLICY, mitmproxy='11.0.2', mitmproxyRs='0.11.5')
+        wheels = self.root / 'cache/wheelhouse/proxy'
+        wheels.mkdir(parents=True)
+        self.wheel(wheels, 'fixture')
         with patch.object(self.setup.subprocess, 'run', side_effect=run), patch.object(self.setup.sys, 'version_info', (3, 12)), contextlib.redirect_stdout(io.StringIO()):
             self.setup.install_packages(self.root, 'proxy', versions, True, self.root / 'cache')
-        self.assertIn('mitmproxy==11.0.2', calls[0])
-        self.assertNotIn('-r', calls[0])
-        self.assertIn('--no-index', calls[0])
-        self.assertIn(str(self.root / 'cache/wheelhouse/proxy'), calls[0])
+        install = next(args for args in calls if '--target' in args)
+        self.assertIn('mitmproxy==11.0.2', install)
+        self.assertNotIn('-r', install)
+        self.assertTrue(all('--no-index' in args for args in calls if 'pip' in args))
+        self.assertEqual(install[install.index('--timeout') + 1], '60')
+        self.assertEqual(install[install.index('--retries') + 1], '5')
+        self.assertIn(str(wheels), install)
         self.assertTrue((self.root / 'proxy-python').is_dir())
 
     def test_failed_package_validation_keeps_previous_installation(self):
@@ -84,10 +111,9 @@ class ToolSetupTest(unittest.TestCase):
         previous.parent.mkdir()
         previous.write_text('keep')
         def run(args, **kwargs):
-            if '--target' in args:
-                Path(args[args.index('--target') + 1]).mkdir()
-            else:
+            if 'pip' not in args:
                 raise RuntimeError('import failed')
+            return self.pip_result(args)
         with patch.object(self.setup.subprocess, 'run', side_effect=run), contextlib.redirect_stdout(io.StringIO()):
             with self.assertRaisesRegex(RuntimeError, 'import failed'):
                 self.setup.install_packages(self.root, 'capture', self.setup.POLICY, False, self.root / 'cache')
@@ -100,18 +126,62 @@ class ToolSetupTest(unittest.TestCase):
         wheelhouse.mkdir(parents=True)
 
         def run(args, **kwargs):
-            if '--target' in args:
-                Path(args[args.index('--target') + 1]).mkdir()
+            return self.pip_result(args)
 
         with patch.object(self.setup, 'host_key', return_value=('macos', 'x64')), \
                 patch.object(self.setup.subprocess, 'run', side_effect=run) as execute, \
                 patch.object(self.setup.sys, 'version_info', (3, 14)), contextlib.redirect_stdout(io.StringIO()):
             self.setup.install_packages(self.root, 'proxy', self.setup.POLICY, False, cache)
 
-        install = execute.call_args_list[0].args[0]
-        self.assertEqual(install[install.index('--find-links') + 1], str(wheelhouse))
-        self.assertNotIn('--no-index', install)
-        self.assertIn('--only-binary=:all:', install)
+        download = next(call.args[0] for call in execute.call_args_list if 'download' in call.args[0])
+        install = next(call.args[0] for call in execute.call_args_list if '--target' in call.args[0])
+        self.assertEqual(download[download.index('--find-links') + 1], str(wheelhouse))
+        self.assertNotIn('--no-index', download)
+        self.assertIn('--no-index', install)
+        self.assertIn('--only-binary=:all:', download)
+        self.assertTrue((wheelhouse / 'wheelhouse.json').is_file())
+
+    def test_empty_offline_bundle_fails_before_pip_and_keeps_working_packages(self):
+        previous = self.root / 'proxy-python/working'
+        previous.parent.mkdir()
+        previous.write_text('keep')
+        with patch.object(self.setup.subprocess, 'run', side_effect=AssertionError('must not run pip')):
+            with self.assertRaisesRegex(self.setup.OfflinePackagesError, 'no wheel files'):
+                self.setup.install_packages(self.root, 'proxy', self.setup.POLICY, True, self.root / 'cache')
+        self.assertEqual(previous.read_text(), 'keep')
+        self.assertFalse(any(path.name.startswith('.ddhc-pip-') for path in self.root.iterdir()))
+
+    def test_real_offline_resolver_checks_transitive_dependencies_without_installing(self):
+        folder = self.root / 'wheels with spaces'
+        self.wheel(folder, 'ddh_offline_fixture', requires=['ddh_offline_dependency==1.0'])
+        with self.assertRaises(self.setup.OfflinePackagesError) as failure:
+            self.setup.check_wheelhouse('capture', folder, ['ddh_offline_fixture==1.0'])
+        self.assertIn('ddh_offline_dependency', failure.exception.requirement)
+        self.wheel(folder, 'ddh_offline_dependency')
+        self.setup.check_wheelhouse('capture', folder, ['ddh_offline_fixture==1.0'])
+
+    def test_real_offline_resolver_rejects_foreign_platform_wheels(self):
+        folder = self.root / 'wheels'
+        tag = 'cp314-cp314-manylinux_2_17_x86_64' if sys.platform == 'win32' else 'cp314-cp314-win_amd64'
+        self.wheel(folder, 'ddh_foreign_fixture', tag=tag)
+        with self.assertRaises(self.setup.OfflinePackagesError):
+            self.setup.check_wheelhouse('proxy', folder, ['ddh_foreign_fixture==1.0'])
+
+    def test_offline_metadata_cannot_trigger_direct_network_downloads(self):
+        folder = self.root / 'wheels'
+        self.wheel(folder, 'ddh_fixture', requires=['remote @ https://example.invalid/remote.whl'])
+        with patch.object(self.setup.subprocess, 'run', side_effect=AssertionError('must not invoke pip')):
+            with self.assertRaisesRegex(self.setup.OfflinePackagesError, 'direct dependency URLs'):
+                self.setup.check_wheelhouse('proxy', folder, ['ddh_fixture==1.0'])
+
+    def test_cli_returns_structured_offline_error_without_failed_command_dump(self):
+        output, errors = io.StringIO(), io.StringIO()
+        argv = ['setup_tools.py', '--root', str(self.root), '--action', 'download', '--component', 'proxy', '--offline']
+        with patch.object(sys, 'argv', argv), contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
+            self.assertEqual(self.setup.main(), 1)
+        event = next(line for line in output.getvalue().splitlines() if line.startswith('DDHC_SETUP_ERROR:'))
+        self.assertEqual(json.loads(event.split(':', 1)[1])['kind'], 'offline-packages')
+        self.assertNotIn('returned non-zero exit status', errors.getvalue())
 
     def test_local_wireguard_version_is_selectable_offline(self):
         module = load('prepare_extra_tools')

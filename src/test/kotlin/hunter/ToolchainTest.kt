@@ -27,6 +27,18 @@ import org.junit.jupiter.api.io.TempDir
 
 class ToolchainTest {
     @Test
+    fun `offline failures explain the missing package and keep paths with spaces`() {
+        val message = ToolProvisioner.offlinePackageMessage(
+            """DDHC_SETUP_ERROR:{"kind":"offline-packages","component":"proxy","directory":"C:/tools with spaces/downloads/wheelhouse/proxy","requirement":"aioquic==1.2.0"}"""
+        )
+        assertContains(assertNotNull(message), "aioquic==1.2.0")
+        assertContains(message, "C:/tools with spaces/downloads/wheelhouse/proxy")
+        assertNull(ToolProvisioner.offlinePackageMessage("DDHC_SETUP_ERROR:not json"))
+        assertNull(ToolProvisioner.offlinePackageMessage("""DDHC_SETUP_ERROR:{"kind":{}}"""))
+        assertNull(ToolProvisioner.offlinePackageMessage("ordinary output"))
+    }
+
+    @Test
     fun `latest Platform Tools uses the official stable URL for each host`() {
         val pinned = ToolSetupOptions()
         val latest = pinned.copy(versions = pinned.versions + ("adb" to ToolPolicy.ADB_LATEST))

@@ -15,6 +15,23 @@ import kotlinx.coroutines.*
 
 /** Executes the plan displayed on Connection. Never elevates or installs into a system Python. */
 object ToolProvisioner {
+    internal fun offlinePackageMessage(line: String): String? {
+        if (!line.startsWith("DDHC_SETUP_ERROR:")) return null
+        return runCatching {
+            val data = parseObject(line.substringAfter(':'))
+            if (data.get("kind")?.asString != "offline-packages") return null
+            val component = data.get("component")?.asString ?: return null
+            val directory = data.get("directory")?.asString ?: return null
+            val requirement = data.get("requirement")?.asString ?: return null
+            tr(
+                "Offline package bundle is incomplete for {0}. Missing or incompatible package: {1}. Folder: {2}. Prepare the bundle online or select a complete offline bundle. The pip cache alone is not enough.",
+                componentTitle(component),
+                if (requirement == "no wheel files") tr("No wheel files") else requirement,
+                directory,
+            )
+        }.getOrNull()
+    }
+
     private val bundleComponents = listOf("capture", "server", "gadget", "proxy", "wireguard")
     private val pythonPackages = setOf("capture", "proxy")
 
@@ -164,6 +181,8 @@ object ToolProvisioner {
                 ToolStep(name, ToolStepState.Failed, tr("The check timed out"))
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: SecurityException) {
+                throw e
             } catch (e: Exception) {
                 logHandledFailure("tools", "$title preparation failed", e)
                 ToolStep(name, ToolStepState.Failed, e.message ?: e.javaClass.simpleName)
@@ -276,7 +295,7 @@ object ToolProvisioner {
                 else "bin/python",
             )
         val env =
-            mapOf("PYTHONIOENCODING" to "utf-8", "PYTHONUNBUFFERED" to "1", "PYTHONPATH" to "")
+            mapOf("PYTHONIOENCODING" to "utf-8", "PYTHONUNBUFFERED" to "1", "PYTHONNOUSERSITE" to "1", "PYTHONPATH" to "")
         if (method == SetupMethod.Target) {
             runStep(
                 listOf(
@@ -389,11 +408,18 @@ object ToolProvisioner {
     ): String {
         log(args.joinToString(" "))
         val output = StringBuilder()
+        var setupFailure: String? = null
         val process = StreamingProcess.start(args, env)
         val code =
             try {
                 withTimeout(1_200_000) {
                     suspend fun line(text: String) {
+                        offlinePackageMessage(text)?.let { message ->
+                            setupFailure = message
+                            log(message)
+                            progress(SetupProgress(tr("Checking offline package bundle"), message))
+                            return
+                        }
                         synchronized(output) {
                             if (output.length < 100_000) output.appendLine(text.take(4000))
                         }
@@ -420,7 +446,24 @@ object ToolProvisioner {
             } finally {
                 process.stop(cooperative = false)
             }
-        check(code == 0) { tr("Setup command failed ({0}): {1}", code, output.toString()) }
-        return output.toString()
+        val details = output.toString()
+        if (
+            code != 0 &&
+                listOf("checksum mismatch", "digest mismatch", "SHA-256 or size mismatch")
+                    .any { details.contains(it, ignoreCase = true) }
+        )
+            throw SecurityException(
+                tr("Download checksum mismatch; existing files preserved") + "\n" + details
+            )
+        check(code == 0) {
+            val hint =
+                if (details.contains("forbidden by antivirus", ignoreCase = true))
+                    tr(
+                        "A download was blocked by antivirus. Keep protection enabled and ask your administrator to review the package URL."
+                    ) + "\n"
+                else ""
+            setupFailure ?: (hint + tr("Setup command failed ({0}): {1}", code, details))
+        }
+        return details
     }
 }

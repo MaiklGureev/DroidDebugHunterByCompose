@@ -52,6 +52,10 @@ The setup area shows the current stage and a live log. Direct file downloads sho
 
 ## Offline preparation
 
+Online preparation of Frida Python and mitmproxy first saves the complete wheel set, including dependencies, to `downloads/wheelhouse/capture` or `proxy`. A local resolver verifies the bundle before packages are installed without network access. After successful preparation, the bundle can be reused offline on the same OS/CPU and a compatible Python version. `wheelhouse.json` records versions, sizes and SHA-256 hashes. The internal `downloads/pip` cache is not a wheelhouse.
+
+To prepare packages ahead of time without installing them, use `python prepare-tools.py --action cache --component all`. Add `--offline` to check a copied bundle. An empty, incomplete or incompatible bundle is rejected before installation, with the component, missing requirement and folder shown in the application. Offline mode never switches to the network automatically. `Ignoring ... markers` messages normally skip packages for another platform.
+
 Enable **Offline** and choose a cache folder. Optional **Local Platform Tools ZIP** imports an archive directly and takes priority over the cache and network. Select its revision under **Specific version** or use **Latest from Google** to accept the archive's recorded revision. In offline mode, **Latest from Google** uses the matching `platform-tools-latest-*.zip` in `downloads/adb/` or in the chosen cache. A local uv executable can also be selected.
 
 Cache layout:

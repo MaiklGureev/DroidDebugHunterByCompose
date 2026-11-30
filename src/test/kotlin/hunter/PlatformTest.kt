@@ -4,6 +4,7 @@ import hunter.core.HostOs
 import hunter.core.HostPlatform
 import hunter.core.ToolResolver
 import hunter.features.settings.Settings
+import hunter.features.tools.ToolPolicy
 import hunter.features.traffic.Body
 import hunter.features.traffic.Curl
 import hunter.features.traffic.CurlShell
@@ -144,6 +145,19 @@ class PlatformTest {
                 ToolResolver.python("chosen-python", root, linux, emptyMap()),
             )
         }
+
+    @Test
+    fun `python rediscovers prepared environments without saved executable paths`() = temporary { root ->
+        val windowsPython = File(root, ".venvs/managed-${ToolPolicy.target("python")}/Scripts/python.exe")
+            .apply { parentFile.mkdirs(); writeText("windows") }
+        val unixPython = File(root, ".venvs/managed-${ToolPolicy.target("python")}/bin/python")
+            .apply { parentFile.mkdirs(); writeText("unix") }
+        assertEquals(windowsPython.absolutePath, ToolResolver.python("", root, windows, emptyMap()))
+        assertEquals(unixPython.absolutePath, ToolResolver.python("", root, linux, emptyMap()))
+        assertEquals("override", ToolResolver.python("override", root, windows, emptyMap()))
+        val local = File(root, ".venv/Scripts/python.exe").apply { parentFile.mkdirs(); writeText("local") }
+        assertEquals(local.absolutePath, ToolResolver.python("", root, windows, emptyMap()))
+    }
 
     @Test
     fun `platform profiles persist without overwriting other OS settings`() = temporary { root ->

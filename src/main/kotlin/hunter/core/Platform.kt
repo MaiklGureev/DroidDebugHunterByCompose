@@ -112,7 +112,14 @@ object ToolResolver {
                     ".venv/bin/python",
                     "python/python3",
                 )
-        return paths.map { File(root, it) }.firstOrNull(File::isFile)
+        val prepared =
+            File(root, ".venvs").listFiles().orEmpty()
+                .filter(File::isDirectory)
+                .sortedByDescending { it.lastModified() }
+                .map {
+                    File(it, if (platform.os == HostOs.Windows) "Scripts/python.exe" else "bin/python")
+                }
+        return (paths.map { File(root, it) } + prepared).firstOrNull(File::isFile)
     }
 
     fun python(

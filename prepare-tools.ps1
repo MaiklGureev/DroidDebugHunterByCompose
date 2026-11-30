@@ -1,7 +1,7 @@
 param(
     [string]$Source = '',
     [string]$Python = 'python',
-    [ValidateSet('init', 'check', 'download')][string]$Action = 'check',
+    [ValidateSet('init', 'check', 'download', 'cache')][string]$Action = 'check',
     [ValidateSet('all', 'frida', 'adb', 'server', 'gadget', 'capture', 'proxy', 'wireguard')][string]$Component = 'all',
     [switch]$Offline,
     [string]$Cache = '',
