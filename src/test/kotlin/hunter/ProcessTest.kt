@@ -46,6 +46,12 @@ object ProcessFixture {
                 readlnOrNull()
                 println("stopped")
             }
+            "exit-with-inherited-pipes" -> {
+                val child = ProcessBuilder(args.drop(2)).inheritIO().start()
+                File(args[1]).writeText(child.pid().toString())
+                println("parent final output · Юникод ✓")
+                System.err.println("parent final error")
+            }
             "exit" -> {
                 System.err.println("fixture failure")
                 kotlin.system.exitProcess(7)
@@ -106,6 +112,27 @@ class ProcessTest {
         assertTrue(r.output.contains("stdout-19999"))
         assertTrue(r.error.contains("stderr-19999"))
         assertTrue(r.output.contains("Юникод ✓"))
+    }
+
+    @Test
+    fun `exited client returns final output even when a shared child keeps its pipes open`(@TempDir directory: Path) = runBlocking {
+        val childPid = directory.resolve("child-pid.txt").toFile()
+        val childReady = directory.resolve("child-ready.txt").toFile()
+        try {
+            val result = Processes.run(
+                command("exit-with-inherited-pipes", childPid.path, *command("sleep", childReady.path).toTypedArray()),
+                timeoutMs = 6000, terminateDescendants = false,
+            )
+            assertEquals(0, result.code, result.text)
+            assertContains(result.output, "parent final output · Юникод ✓")
+            assertContains(result.error, "parent final error")
+            assertTrue(ProcessHandle.of(childPid.readText().toLong()).map { it.isAlive }.orElse(false))
+        } finally {
+            if (childPid.isFile) ProcessHandle.of(childPid.readText().toLong()).ifPresent {
+                it.destroyForcibly()
+                it.onExit().get(5, TimeUnit.SECONDS)
+            }
+        }
     }
 
     @Test

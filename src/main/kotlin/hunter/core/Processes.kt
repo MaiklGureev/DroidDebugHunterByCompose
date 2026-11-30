@@ -1,6 +1,8 @@
 package hunter.core
 
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.*
 
@@ -64,18 +66,10 @@ object Processes {
                 withTimeout(timeoutMs) {
                     coroutineScope {
                         val output = async {
-                            runInterruptible {
-                                process.inputStream.bufferedReader(Charsets.UTF_8).use {
-                                    readLimited(it, 16 * 1024 * 1024)
-                                }
-                            }
+                            readLimited(process.inputStream, process, 16 * 1024 * 1024)
                         }
                         val error = async {
-                            runInterruptible {
-                                process.errorStream.bufferedReader(Charsets.UTF_8).use {
-                                    readLimited(it, 1024 * 1024)
-                                }
-                            }
+                            readLimited(process.errorStream, process, 1024 * 1024)
                         }
                         try {
                             val code = runInterruptible { process.waitFor() }
@@ -98,15 +92,27 @@ object Processes {
             }
         }
 
-    private fun readLimited(reader: java.io.Reader, limit: Int): String {
-        val result = StringBuilder()
-        val buffer = CharArray(8192)
+    private suspend fun readLimited(stream: InputStream, process: Process, limit: Int): String {
+        val result = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
         while (true) {
-            val n = reader.read(buffer)
-            if (n < 0) break
-            if (result.length < limit) result.append(buffer, 0, minOf(n, limit - result.length))
+            currentCoroutineContext().ensureActive()
+            val available = stream.available()
+            if (available > 0) {
+                val n = stream.read(buffer, 0, minOf(buffer.size, available))
+                if (n < 0) break
+                if (result.size() < limit) result.write(buffer, 0, minOf(n, limit - result.size()))
+            } else if (!process.isAlive) {
+                // Frida helpers and shared ADB daemons may inherit the pipe handles.
+                // Drain the parent's final bytes, then stop at its exit, not at child EOF.
+                // The process may have written its last bytes between the first
+                // availability check and the exit check.
+                if (stream.available() == 0) break
+            } else {
+                delay(10)
+            }
         }
-        return result.toString()
+        return result.toString(Charsets.UTF_8)
     }
 }
 

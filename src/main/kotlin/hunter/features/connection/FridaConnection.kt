@@ -174,7 +174,7 @@ suspend fun diagnoseFrida(
             val result = Processes.run(
                 if (mode != null && !config.spawn && app != null) args + app.packageName else args,
                 config.environment("capture"),
-                8000,
+                12000,
             ).requireSuccess()
             parseObject(result)
         }
@@ -191,7 +191,10 @@ suspend fun diagnoseFrida(
         currentCoroutineContext()[ApplicationLog]?.warning("frida", "Probe returned $probeError")
         checks += CaptureCheck(tr("Frida connection"), false,
             connection.text("detail").ifBlank { probeError })
-        if (probeError != "ServerNotRunningError") return finish(FridaNext.Retry)
+        // ADB may accept the local socket and immediately close it when no remote
+        // server is listening. Keep the install/start diagnosis available in this case.
+        if (probeError !in setOf("ServerNotRunningError", "TransportError", "ProbeTimeout"))
+            return finish(FridaNext.Retry)
     } else if (connection != null) {
         val remoteArch = connection.text("arch")
         val matches = remoteArch.isEmpty() || remoteArch == arch
@@ -215,8 +218,8 @@ suspend fun diagnoseFrida(
     }
 
     val rootAvailable = attempt(tr("Root access")) {
-        val result = adb.device(serial, "shell", "id -u; command -v su", timeout = 5000).text
-        result.lineSequence().any { it.trim() == "0" || it.trim().endsWith("/su") }
+        adb.rootShell(serial)
+        true
     } ?: false
     if (!rootAvailable) {
         checks += CaptureCheck(tr("Root access"), false,
