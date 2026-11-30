@@ -27,10 +27,12 @@ try {
     if ($runtime.deviceSelection -ne $true -or $runtime.shutdown -ne $true) { throw 'Application selection/shutdown check did not pass' }
     if ($runtime.languagePersistence -ne $true) { throw 'Interface language persistence check did not pass' }
     if ($runtime.bundledProxy -ne '1.9.2') { throw 'Bundled GoProxy did not start' }
+    if ($runtime.applicationClasses -le 0) { throw 'Application bytecode was not verified' }
     Write-Output ('PASS: Java ' + $runtime.javaVersion + ' from bundled runtime; system Java paths disabled.')
     Write-Output 'PASS: packaged application selects a device and shuts down on the Swing dispatcher.'
     Write-Output 'PASS: English/Russian interface switching persists across application instances.'
     Write-Output 'PASS: bundled GoProxy starts without Python or Go SDK discovery.'
+    Write-Output ('PASS: JVM loads and verifies all ' + $runtime.applicationClasses + ' application classes, including Compose screens.')
 } finally {
     $env:PATH = $previousPath
     $env:JAVA_HOME = $previousJava

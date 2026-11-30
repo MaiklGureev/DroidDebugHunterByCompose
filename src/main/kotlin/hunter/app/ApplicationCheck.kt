@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.first
 
 /** Exercises lazily loaded coroutine classes using isolated data and no Android connection. */
 fun checkApplication(): Map<String, Any> {
+    val applicationClasses = checkApplicationBytecode()
     val temporaryRoot = File(System.getProperty("java.io.tmpdir")).canonicalFile
     val directory = Files.createTempDirectory("ddhc-app-check-").toFile().canonicalFile
     System.setProperty("droiddebughunter.dataDir", directory.path)
@@ -104,6 +105,7 @@ fun checkApplication(): Map<String, Any> {
             }
         }
         return mapOf(
+            "applicationClasses" to applicationClasses,
             "bundledProxy" to BundledProxy.VERSION,
             "deviceSelection" to true,
             "shutdown" to true,

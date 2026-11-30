@@ -149,56 +149,55 @@ fun ConnectionToolsPanel(
                     Text(tr("Bundled with the app. No Python, pip or WinDivert required."),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall)
-                    HorizontalDivider()
-                    return@key
-                }
-                val prepareLatest: (() -> Unit)? = if (id == "adb" && valid && hasGoogleAdbArchive) {
-                    {
-                        val latest = draft.setup.versions + ("adb" to ToolPolicy.ADB_LATEST)
-                        toolSetup.prepare(listOf("adb"), draft.copy(setup = draft.setup.copy(versions = latest)))
-                    }
-                } else null
-                if (id != "adb" || canPrepareAdb) {
-                    ToolDownloadVersions(detected.map { it.versionId }, draft.setup, editable, prepareLatest) { versions ->
-                        draft = draft.copy(setup = draft.setup.copy(versions = draft.setup.versions + versions))
-                    }
-                }
-                SelectionContainer {
-                    Text(
-                        tr("Bundle folder: {0}", destination.path.takeIf { draft.tools.isNotBlank() } ?: "—"),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-                ToolComponentOptions(id, draft, { draft = it }, editable)
-                manualHint?.let {
-                    Text(tr(it), color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall)
-                }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    ToolAction(tr("Open destination folder"), Icons.Outlined.FolderOpen,
-                        enabled = draft.tools.isNotBlank()) {
-                        scope.launch {
-                            try {
-                                withContext(Dispatchers.IO) {
-                                    check(destination.isDirectory || destination.mkdirs()) {
-                                        tr("Could not create directory: {0}", destination.path)
-                                    }
-                                }
-                                openFile(model, destination)
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                model.error = e.message.orEmpty()
-                            }
+                } else {
+                    val prepareLatest: (() -> Unit)? = if (id == "adb" && valid && hasGoogleAdbArchive) {
+                        {
+                            val latest = draft.setup.versions + ("adb" to ToolPolicy.ADB_LATEST)
+                            toolSetup.prepare(listOf("adb"), draft.copy(setup = draft.setup.copy(versions = latest)))
+                        }
+                    } else null
+                    if (id != "adb" || canPrepareAdb) {
+                        ToolDownloadVersions(detected.map { it.versionId }, draft.setup, editable, prepareLatest) { versions ->
+                            draft = draft.copy(setup = draft.setup.copy(versions = draft.setup.versions + versions))
                         }
                     }
-                    ToolAction(tr("Manual download"), Icons.Outlined.Link, valid) { sources = listOf(id) }
-                    if (needsPreparation(id) && (id != "adb" || canPrepareAdb)) {
-                        val label = if (id == "adb" && !hasGoogleAdbArchive) "Prepare local ZIP" else "Download and prepare"
-                        ToolAction(tr(label), Icons.Outlined.Download,
-                            editable && valid, primary = true) {
-                            prepare(listOf(id))
+                    SelectionContainer {
+                        Text(
+                            tr("Bundle folder: {0}", destination.path.takeIf { draft.tools.isNotBlank() } ?: "—"),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    ToolComponentOptions(id, draft, { draft = it }, editable)
+                    manualHint?.let {
+                        Text(tr(it), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        ToolAction(tr("Open destination folder"), Icons.Outlined.FolderOpen,
+                            enabled = draft.tools.isNotBlank()) {
+                            scope.launch {
+                                try {
+                                    withContext(Dispatchers.IO) {
+                                        check(destination.isDirectory || destination.mkdirs()) {
+                                            tr("Could not create directory: {0}", destination.path)
+                                        }
+                                    }
+                                    openFile(model, destination)
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (e: Exception) {
+                                    model.error = e.message.orEmpty()
+                                }
+                            }
+                        }
+                        ToolAction(tr("Manual download"), Icons.Outlined.Link, valid) { sources = listOf(id) }
+                        if (needsPreparation(id) && (id != "adb" || canPrepareAdb)) {
+                            val label = if (id == "adb" && !hasGoogleAdbArchive) "Prepare local ZIP" else "Download and prepare"
+                            ToolAction(tr(label), Icons.Outlined.Download,
+                                editable && valid, primary = true) {
+                                prepare(listOf(id))
+                            }
                         }
                     }
                 }

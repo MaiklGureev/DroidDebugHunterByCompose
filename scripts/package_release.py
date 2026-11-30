@@ -129,6 +129,8 @@ def runtime_check():
             raise ValueError('Packaged application language persistence check failed')
         if data.get('bundledProxy') != '1.9.2':
             raise ValueError('Packaged GoProxy did not start')
+        if not isinstance(data.get('applicationClasses'), int) or data['applicationClasses'] <= 0:
+            raise ValueError('Packaged application bytecode was not verified')
         print('Bundled runtime startup verified: ' + data['javaVersion'] + ' / ' + data['platform'])
 
 
