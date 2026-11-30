@@ -45,7 +45,7 @@ Windows, dark theme. The traffic and request details use the [synthetic demo HAR
 
 ## Run from source
 
-Install **JDK 17**. The Gradle wrapper is included. JDK 21 can run Gradle if toolchain 17 is available. In IntelliJ IDEA, select JDK 17 for the project and Gradle JVM, then run the shared **`desktop`** configuration.
+Install **JDK 17**. The Gradle wrapper is included. The Windows `run.ps1` / `run.bat` launcher selects JDK 17, uses `C:\tmpj` to avoid loopback errors and a user-owned Gradle cache, and passes `--no-daemon`. Environment changes apply only to the launch. JDK 21 can run Gradle directly if toolchain 17 is available. In IntelliJ IDEA, select JDK 17 for the project and Gradle JVM, then run the shared **`desktop`** configuration.
 
 Windows:
 
@@ -57,7 +57,7 @@ Windows:
 .\gradlew.bat run
 ```
 
-The launcher selects an installed JDK 17/21 without changing global Java settings. On macOS/Linux:
+The launcher selects an installed JDK 17 without changing global Java settings. On macOS/Linux:
 
 ```sh
 ./gradlew run

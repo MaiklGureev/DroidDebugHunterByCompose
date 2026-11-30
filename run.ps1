@@ -11,13 +11,30 @@ $selectedJdk = $null
 foreach ($candidate in $candidates) {
     $release = Join-Path $candidate 'release'
     if ((Test-Path -LiteralPath $release) -and (Test-Path -LiteralPath (Join-Path $candidate 'bin\javac.exe'))) {
-        if ((Get-Content -LiteralPath $release -Raw) -match 'JAVA_VERSION="(?:17|21)\.') { $selectedJdk = $candidate; break }
+        if ((Get-Content -LiteralPath $release -Raw) -match 'JAVA_VERSION="17\.') { $selectedJdk = $candidate; break }
     }
 }
-if (!$selectedJdk) { throw 'Install JDK 17 or 21 and set JAVA_HOME. Compilation uses JDK 17.' }
+if (!$selectedJdk) { throw 'JDK 17 is required. Install it in %USERPROFILE%\.jdks or set JAVA_HOME to its directory, then run this script again.' }
 $previousJava = $env:JAVA_HOME
+$previousPath = $env:Path
+$previousTemp = $env:TEMP
+$previousTmp = $env:TMP
+$previousGradle = $env:GRADLE_USER_HOME
 try {
+    $tempDir = 'C:\tmpj'
+    New-Item -ItemType Directory -Path $tempDir -Force | Out-Null
+    $env:TEMP = $tempDir
+    $env:TMP = $tempDir
     $env:JAVA_HOME = $selectedJdk
-    & (Join-Path $PSScriptRoot 'gradlew.bat') $Task --console=plain
+    $env:Path = "$selectedJdk\bin;$env:Path"
+    if (!$env:GRADLE_USER_HOME) { $env:GRADLE_USER_HOME = Join-Path $env:USERPROFILE '.gradle' }
+    Write-Host "JDK: $selectedJdk"
+    & (Join-Path $PSScriptRoot 'gradlew.bat') $Task --no-daemon --console=plain
     if ($LASTEXITCODE -ne 0) { throw "Gradle failed with exit code $LASTEXITCODE" }
-} finally { $env:JAVA_HOME = $previousJava }
+} finally {
+    $env:JAVA_HOME = $previousJava
+    $env:Path = $previousPath
+    $env:TEMP = $previousTemp
+    $env:TMP = $previousTmp
+    $env:GRADLE_USER_HOME = $previousGradle
+}
