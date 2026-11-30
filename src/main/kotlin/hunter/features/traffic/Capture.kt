@@ -182,6 +182,8 @@ class CaptureSession(
     private var reader: Job? = null
     private var proxy: ProxyLease? = null
     private var forward: FridaForward? = null
+    private var gadgetDebugState: GadgetDebugState? = null
+    private var gadgetReady = false
     private var dataLock: CaptureLock? = null
     @Volatile private var stopping = false
     private val ready = CompletableDeferred<Unit>()
@@ -306,6 +308,9 @@ class CaptureSession(
                         (gadget?.let { listOf("--aux", "gadget=(string)${it.absolutePath}") }
                             ?: emptyList())
             }
+        if (mode.isFrida && settings.gadget) {
+            gadgetDebugState = GadgetDebugState.save(checkNotNull(app)) { adb.shell(serial, it) }
+        }
         val owned =
             StreamingProcess.start(
                 args,
@@ -386,10 +391,28 @@ class CaptureSession(
             }
         withTimeout(45000) { ready.await() }
         check(reader?.isActive == true) { tr("The engine exited after confirming readiness") }
+        gadgetDebugState?.let { state ->
+            gadgetReady = true
+            if (state.canRestoreWhileAttached && restoreGadgetDebugState()) gadgetDebugState = null
+        }
         if (mode == CaptureMode.Proxy) {
             proxy = ProxyLease(adb, serial, log)
             proxy!!.start(args.last().toInt())
         }
+    }
+
+    private suspend fun restoreGadgetDebugState(): Boolean = try {
+        withTimeoutOrNull(10000) {
+            gadgetDebugState?.restore(stopInterruptedLaunch = !gadgetReady)
+            true
+        } ?: error(tr("Timed out restoring the Android debug app"))
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        val message = tr("Could not restore the Android debug app")
+        logHandledFailure("capture", message, e)
+        log("$message · ${e.message}")
+        false
     }
 
     override suspend fun stop() =
@@ -412,6 +435,10 @@ class CaptureSession(
             process = null
             reader?.cancel()
             reader = null
+            if (gadgetDebugState != null) {
+                restoreGadgetDebugState()
+                gadgetDebugState = null
+            }
             if (mode == CaptureMode.Vpn)
                 cleanup("WireGuard") {
                     adb.shell(

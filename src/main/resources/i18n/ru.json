@@ -410,6 +410,8 @@
   "Restart with JDWP": "Перезапустить с JDWP",
   "Restarting ADB": "Перезапуск ADB",
   "Restoring proxy": "Восстановление прокси",
+  "Could not restore the Android debug app": "Не удалось восстановить настройки отладки Android",
+  "Timed out restoring the Android debug app": "Истекло время восстановления настроек отладки Android",
   "Results open in a separate window. Copy or save them as UTF-8.": "Результат открывается в отдельном окне. Его можно скопировать или сохранить в UTF-8.",
   "Retry unfinished components": "Повторить незавершённые шаги",
   "Revoke": "Отозвать",

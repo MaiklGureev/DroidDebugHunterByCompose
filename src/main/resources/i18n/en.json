@@ -410,6 +410,8 @@
   "Restart with JDWP": "Restart with JDWP",
   "Restarting ADB": "Restarting ADB",
   "Restoring proxy": "Restoring proxy",
+  "Could not restore the Android debug app": "Could not restore the Android debug app",
+  "Timed out restoring the Android debug app": "Timed out restoring the Android debug app",
   "Results open in a separate window. Copy or save them as UTF-8.": "Results open in a separate window. Copy or save them as UTF-8.",
   "Retry unfinished components": "Retry unfinished components",
   "Revoke": "Revoke",
