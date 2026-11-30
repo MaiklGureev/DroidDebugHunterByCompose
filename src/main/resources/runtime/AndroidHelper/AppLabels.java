@@ -21,10 +21,11 @@ public final class AppLabels {
             Class<?> activityThread = Class.forName("android.app.ActivityThread");
             Object thread = activityThread.getMethod("systemMain").invoke(null);
             Context context = (Context) activityThread.getMethod("getSystemContext").invoke(thread);
-            try { context = context.createPackageContext("com.android.shell", 0); }
-            catch (PackageManager.NameNotFoundException ignored) { }
             UserHandle handle = UserHandle.class.getDeclaredConstructor(int.class).newInstance(user);
-            context = (Context) Context.class.getMethod("createContextAsUser", UserHandle.class, int.class).invoke(context, handle, 0);
+            // createContextAsUser is absent on Android 10 and older. This API keeps the
+            // requested profile and shell identity on all supported Android versions.
+            context = (Context) Context.class.getMethod("createPackageContextAsUser", String.class, int.class, UserHandle.class)
+                .invoke(context, "com.android.shell", 0, handle);
             PackageManager pm = context.getPackageManager();
             JSONArray apps = new JSONArray();
             for (ApplicationInfo info : pm.getInstalledApplications(0)) {
