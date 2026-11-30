@@ -6,6 +6,12 @@ The `Release` workflow builds Windows x64, Linux x64 and macOS arm64/x64, verifi
 
 Test packaging helpers with `python -m unittest discover -s scripts -p 'test_*.py'`. Gradle's project version, `packageVersion`, release notes and workflow `RELEASE_TAG` must match.
 
+Gradle builds the host GoProxy executable with CGO disabled and embeds it in the application JAR. Go 1.27.4 is installed on CI; users need neither Go nor Python for the regular proxy. The native runtime check executes the bundled proxy with system Java disabled.
+
+The tool setup check also restores Frida packages from the generated wheelhouse with offline mode enabled. Preparing only pip's internal cache is insufficient. `python prepare-tools.py --action cache --component capture` prepares that bundle ahead of time; `--offline` validates completeness without downloads. The CLI `--component proxy` remains available for the optional legacy WireGuard backend; its blocked downloads do not prevent the regular bundled proxy from working.
+
+`python scripts/package_release.py --tool-setup-check` exercises bundled GoProxy, private ADB/Python, Frida/frida-tools imports, all four server/Gadget ABIs and the WireGuard APK. The optional mitmproxy/WireGuard Python backend is excluded from this check. System Java is hidden and Android is never contacted; online downloads may take up to 20 minutes. To retain a locally prepared bundle, use `DroidDebugHunterByCompose.exe --tool-setup-check <report.json> <tools-directory>`. Omitting the last argument uses a temporary directory that is removed afterwards. The report contains versions, paths and failures; user settings are unchanged.
+
 Release workflow/script/help changes and source changes in `master` trigger four builds. Publication runs only for an explicit `release:` commit-message prefix or a manual `workflow_dispatch`. The current configured release is `v1.1.4`; update the version and notes deliberately for a new release.
 
 After all targets succeed, publication checks each file's source commit, version, size and SHA-256. It creates `SHA256SUMS.txt`, a draft release and a tag at the exact build commit, uploads all installers, archives, manifests, bilingual documentation and the MIT License, then publishes. Incomplete or corrupted builds cannot publish. Existing published releases are not replaced automatically.

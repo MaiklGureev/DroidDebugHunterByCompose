@@ -106,6 +106,7 @@ def package(system, arch):
     commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
     manifest = {'version': version(), 'platform': system, 'arch': arch, 'source_commit': commit,
                 'java_runtime_bundled': True, 'external_tooling_bundled': False,
+                'bundled_proxy': {'engine': 'GoProxy', 'version': '1.9.2', 'driver_required': False},
                 'assets': [{'name': path.name, 'size': path.stat().st_size, 'sha256': digest(path)} for path in [archive, installer]]}
     (output / f'manifest-{system}-{arch}.json').write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
     print('Prepared: ' + ', '.join(item['name'] for item in manifest['assets']))
@@ -126,6 +127,8 @@ def runtime_check():
             raise ValueError('Packaged application selection/shutdown check failed')
         if data.get('languagePersistence') is not True:
             raise ValueError('Packaged application language persistence check failed')
+        if data.get('bundledProxy') != '1.9.2':
+            raise ValueError('Packaged GoProxy did not start')
         print('Bundled runtime startup verified: ' + data['javaVersion'] + ' / ' + data['platform'])
 
 
@@ -137,12 +140,16 @@ def tool_setup_check():
         report = Path(directory) / 'setup.json'
         path = str(Path(os.environ.get('SystemRoot', 'C:/Windows')) / 'System32') if system == 'windows' else '/usr/bin:/bin'
         environment = dict(os.environ, PATH=path, JAVA_HOME='/nonexistent-java', JRE_HOME='/nonexistent-java', JDK_HOME='/nonexistent-java')
-        subprocess.run([str(launcher(root, system)), '--tool-setup-check', str(report)], env=environment, check=True, timeout=300)
+        subprocess.run([str(launcher(root, system)), '--tool-setup-check', str(report)], env=environment, check=True, timeout=1200)
         data = json.loads(report.read_text(encoding='utf-8'))
         if Path(data['javaHome']).resolve() != java_home(root, system).resolve() or data['platform'] != f'{system}-{arch}':
             raise ValueError('Tool setup did not use the native bundled Java runtime')
-        if not data.get('privatePython') or not data.get('downloadProgress'):
+        if not data.get('ready') or not data.get('privatePython') or not data.get('downloadProgress'):
             raise ValueError('Private Python / download progress validation failed')
+        if set(data.get('components', {})) != {'python', 'adb', 'frida', 'fridaTools', 'goproxy', 'wireguard'} or set(data.get('fridaAbis', [])) != {'arm64', 'arm', 'x86_64', 'x86'}:
+            raise ValueError('Full capture dependency validation failed')
+        if set(data.get('offlinePackages', [])) != {'capture'}:
+            raise ValueError('Python packages could not be restored from the offline bundle')
         print('Native user-local tool setup verified: Python ' + data['python'] + ', ADB ' + data['adb'] + ' / ' + data['platform'])
 
 

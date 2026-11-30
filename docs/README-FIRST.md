@@ -2,6 +2,8 @@
 
 **English** | [Русский](README-FIRST.ru.md)
 
+The regular HTTP(S) proxy includes GoProxy and needs no Python, pip, Go SDK or WinDivert. Prepare ADB and trust the local CA on Android. The optional WireGuard mode retains a separate mitmproxy/Python backend; Frida also has its own Python tools.
+
 Java is included. You do not need to install a system JDK/JRE.
 
 - **Windows:** extract the entire ZIP and run `DroidDebugHunterByCompose.exe`, keeping `app` and `runtime` beside it. Or install the MSI.

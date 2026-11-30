@@ -2,7 +2,15 @@
 
 **English** | [Русский](DOWNLOADS.md)
 
-HAR analysis needs no external tools. Java is included in native packages. Devices need ADB, and capture uses Python and mode-specific packages. Use **Download and prepare** for individual tools or **Prepare missing tools** for the selected capture method. Normal startup downloads nothing.
+The regular **HTTP(S) proxy** uses bundled GoProxy 1.9.2. It ships in native builds and needs no Python, pip, Go SDK or WinDivert. This mode needs ADB and CA trust on Android. The tool card shows the bundled version; no engine download is required. HTTP/2 is supported and streaming responses are forwarded without waiting for completion. Up to 256 KiB of each body is retained; truncated bodies are marked partial.
+
+The mitmproxy/Python instructions below apply to **VPN · WireGuard**. That mode retains the previous backend and its download restrictions; bundled GoProxy does not replace the WireGuard server.
+
+For Python package downloads, pip waits up to 60 seconds for a network response and retries transient failures up to five times. Environments created by the wizard under `.venvs/` are discovered automatically when the Python field is empty; an explicit executable path takes priority. Python user site-packages are disabled so they cannot override the local bundle's dependencies.
+
+Antivirus download blocks include the package and URL in the log. Keep protection enabled and ask your administrator to review the package. Blocking mitmproxy's Windows packages prevents the separate WireGuard mode from working. Bundled HTTP(S) GoProxy does not use those packages.
+
+HAR analysis needs no external tools. Java and GoProxy are included in native packages. Devices need ADB; only Frida and WireGuard need Python and additional packages. Use **Download and prepare** for individual external tools or **Prepare missing tools** for the selected capture method. Normal startup downloads nothing.
 
 ## Target versions and alternatives
 
@@ -10,6 +18,7 @@ The reference configuration is recorded in `tool-setup/tool-versions.json` (revi
 
 | Component | Target | Compatibility / use |
 | --- | --- | --- |
+| GoProxy | 1.9.2 | Bundled HTTP(S) engine, without Python or WinDivert. Updated with the application. |
 | Python | 3.14.10, 64-bit | The target proxy requires Python 3.12+. Other Python versions are allowed; package metadata, APIs and native wheel availability determine whether they work. |
 | ADB / Platform Tools | 37.0.3 | Other SDK/PATH/portable versions are allowed. Older ADB may lack wireless pairing or other commands. Keep libraries, `NOTICE.txt` and `source.properties` together. |
 | Frida client / server / Gadget | 17.26.2 | Alternative versions are allowed, but client/server/Gadget must match each other and Android ABI. Root is required for the ordinary server scenario; Gadget needs a compatible debuggable app. |

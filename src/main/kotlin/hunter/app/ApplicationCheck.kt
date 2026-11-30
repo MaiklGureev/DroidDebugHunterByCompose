@@ -5,6 +5,7 @@ import hunter.core.UiLanguage
 import hunter.features.android.Device
 import hunter.features.help.HelpTopic
 import hunter.features.settings.Settings
+import hunter.features.traffic.BundledProxy
 import java.io.File
 import java.nio.file.Files
 import kotlinx.coroutines.*
@@ -23,6 +24,7 @@ fun checkApplication(): Map<String, Any> {
             )
             .save()
         val initialSettings = Settings.load()
+        runBlocking { check(BundledProxy.version() == BundledProxy.VERSION) }
         runBlocking(Dispatchers.Main) {
             val model = AppState(initialSettings)
             try {
@@ -102,6 +104,7 @@ fun checkApplication(): Map<String, Any> {
             }
         }
         return mapOf(
+            "bundledProxy" to BundledProxy.VERSION,
             "deviceSelection" to true,
             "shutdown" to true,
             "languagePersistence" to true,

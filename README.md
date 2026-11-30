@@ -45,6 +45,10 @@ Windows, dark theme. The traffic and request details use the [synthetic demo HAR
 
 ## Run from source
 
+The HTTP(S) proxy uses bundled GoProxy 1.9.2, built without CGO or WinDivert. End users do not need Python, pip, Go or proxy package downloads for this mode. WireGuard currently retains its separate mitmproxy/Python backend; Frida also retains its own Python tools.
+
+Source builds additionally need Go 1.27.4 (or a compatible Go 1.24+ SDK). Set `GO_EXECUTABLE` to its executable, put Go on PATH, or unpack the official SDK in `tools-local/go/`. Gradle builds and embeds the host proxy automatically; `test` includes its Go tests. Release CI prepares the SDK automatically. Native binaries are generated under `build/` and are not committed.
+
 Install **JDK 17**. The Gradle wrapper is included. The Windows `run.ps1` / `run.bat` launcher selects JDK 17, uses `C:\tmpj` to avoid loopback errors and a user-owned Gradle cache, and passes `--no-daemon`. Environment changes apply only to the launch. JDK 21 can run Gradle directly if toolchain 17 is available. In IntelliJ IDEA, select JDK 17 for the project and Gradle JVM, then run the shared **`desktop`** configuration.
 
 Windows:

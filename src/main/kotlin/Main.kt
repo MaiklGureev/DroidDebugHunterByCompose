@@ -25,8 +25,10 @@ import kotlinx.coroutines.launch
 
 fun main(args: Array<String>) {
     if (args.firstOrNull() == "--tool-setup-check") {
-        require(args.size == 2) { "Usage: --tool-setup-check <report.json>" }
-        File(args[1]).writeText(json.toJson(checkToolSetup()))
+        require(args.size in 2..3) { "Usage: --tool-setup-check <report.json> [tools-directory]" }
+        val report = checkToolSetup(args.getOrNull(2)?.let(::File))
+        File(args[1]).writeText(json.toJson(report))
+        check(report["ready"] == true) { "Tool setup is incomplete; see ${args[1]}" }
         return
     }
     if (args.firstOrNull() == "--runtime-check") {

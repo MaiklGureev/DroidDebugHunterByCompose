@@ -46,7 +46,7 @@ jobs:
             arch: x64
             installer: packageDmg
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -91,7 +91,7 @@ jobs:
         run: python scripts/package_release.py --runtime-check
       - name: Verify tool setup using bundled Java and private Python
         shell: bash
-        timeout-minutes: 6
+        timeout-minutes: 21
         run: python scripts/package_release.py --tool-setup-check
       - name: Prepare downloadable release assets
         shell: bash
