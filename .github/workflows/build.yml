@@ -29,22 +29,38 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.14'
+      - name: Configure Windows temporary directory
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path C:\tmpj -Force | Out-Null
+          "TEMP=C:\tmpj" >> $env:GITHUB_ENV
+          "TMP=C:\tmpj" >> $env:GITHUB_ENV
       - name: Check source repository contents
         run: python scripts/check_repository.py
       - name: Test source build without Android tools
         shell: bash
-        run: ./gradlew test createDistributable --console=plain
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            ./gradlew.bat test createDistributable --no-daemon --console=plain
+          else
+            ./gradlew test createDistributable --no-daemon --console=plain
+          fi
       - name: Verify isolated development runtime
         shell: bash
         run: |
-          ./gradlew run --args="--runtime-check build/development-runtime.json" --console=plain
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            ./gradlew.bat run --args="--runtime-check build/development-runtime.json" --no-daemon --console=plain
+          else
+            ./gradlew run --args="--runtime-check build/development-runtime.json" --no-daemon --console=plain
+          fi
           python -c "import json; d=json.load(open('build/development-runtime.json')); assert d['deviceSelection'] and d['shutdown']; assert '/ddhc-run-' in d['applicationSource'], d"
       - name: Test offline preparation for all hosts
         run: python -m unittest discover -s scripts -p "test_*.py"
       - name: Verify Windows uses its bundled Java runtime
         if: runner.os == 'Windows'
         shell: pwsh
-        run: ./scripts/smoke_windows.ps1 -ApplicationRoot ./build/compose/binaries-1.1.4/main/app/DroidDebugHunterByCompose
+        run: ./scripts/smoke_windows.ps1 -ApplicationRoot ./build/compose/binaries-1.1.5/main/app/DroidDebugHunterByCompose
       - name: Verify Unix uses its bundled Java runtime
         if: runner.os != 'Windows'
         run: python scripts/package_release.py --runtime-check
@@ -52,7 +68,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p build/distributions
-          tar -czf build/distributions/DroidDebugHunter-${{ runner.os }}-${{ runner.arch }}.tar.gz -C build/compose/binaries-1.1.4/main/app .
+          tar -czf build/distributions/DroidDebugHunter-${{ runner.os }}-${{ runner.arch }}.tar.gz -C build/compose/binaries-1.1.5/main/app .
       - uses: actions/upload-artifact@v4
         with:
           name: app-${{ matrix.os }}
