@@ -2,6 +2,7 @@ package hunter.features.connection
 
 import hunter.core.tr
 import hunter.features.android.Adb
+import hunter.features.android.AndroidRootShell
 import hunter.features.settings.Settings
 import hunter.features.tools.ToolInspector
 import hunter.features.tools.ToolPolicy
@@ -11,7 +12,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 internal class ManagedFridaServer(private val report: (String) -> Unit) {
-    private data class Process(val config: Settings, val serial: String, val pid: String)
+    private data class Process(val config: Settings, val serial: String, val pid: String, val shell: AndroidRootShell)
 
     private var owned: Process? = null
     val isOwned: Boolean get() = owned != null
@@ -50,13 +51,13 @@ internal class ManagedFridaServer(private val report: (String) -> Unit) {
         }
         if (clientVersion != ToolPolicy.target("frida"))
             report(ToolPolicy.notice("frida", clientVersion))
-        val root = adb.shell(serial, "id").contains("uid=0")
-        val command = "$MANAGED_FRIDA_SERVER >/data/local/tmp/ddhc-frida.log 2>&1 & echo \$!"
-        val pid = adb.shell(serial, if (root) "sh -c ${Adb.quote(command)}" else "su -c ${Adb.quote(command)}")
+        val shell = adb.rootShell(serial)
+        val command = "$MANAGED_FRIDA_SERVER </dev/null >/data/local/tmp/ddhc-frida.log 2>&1 & echo \$!"
+        val pid = adb.shell(serial, shell.command(command))
             .lineSequence()
             .lastOrNull { it.matches(Regex("[0-9]+")) }
             ?: error(tr("Cannot obtain the frida-server PID"))
-        owned = Process(config, serial, pid)
+        owned = Process(config, serial, pid, shell)
         delay(500)
         check(adb.shell(serial, "cat /proc/$pid/cmdline").contains("ddhc-frida-server")) {
             tr("frida-server exited. Check root and port 27042.")
@@ -65,12 +66,11 @@ internal class ManagedFridaServer(private val report: (String) -> Unit) {
     }
 
     suspend fun stopOwned() {
-        val (config, serial, pid) = owned ?: return
+        val (config, serial, pid, shell) = owned ?: return
         val adb = Adb(config)
         val cmdline = adb.device(serial, "shell", "cat /proc/$pid/cmdline", timeout = 5000)
         if (cmdline.code == 0 && cmdline.output.contains("ddhc-frida-server")) {
-            val root = adb.shell(serial, "id").contains("uid=0")
-            adb.shell(serial, if (root) "kill $pid" else "su -c ${Adb.quote("kill $pid")}")
+            adb.shell(serial, shell.command("kill $pid"))
         }
         owned = null
     }

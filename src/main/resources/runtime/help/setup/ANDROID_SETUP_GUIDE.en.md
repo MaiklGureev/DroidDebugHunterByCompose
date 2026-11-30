@@ -36,6 +36,8 @@ If HTTP works but HTTPS fails, check CA trust and your debug APK's pinning. If n
 
 ### Frida · OkHttp with root
 
+The app checks actual root access with `id` and selects the appropriate shell syntax: AOSP emulator `su 0 sh -c …`, Magisk-style `su -c …`, or an already-root ADB shell. Having a `su` executable alone does not mean root permission was granted.
+
 Use **Check readiness** on **Connection**. The Frida checklist shows the active Python Frida version, device ABI, installed server version when available, and the result of a Frida request through a temporary ADB forward. An independently started server can respond without exposing its exact version. Follow the proposed action to prepare tools, install or start the matching server, or choose an app. Confirm root access on Android when starting the server. `adb root` works on supported emulators/debug firmware. The server listens on Android `127.0.0.1:27042`.
 
 Select a package, OkHttp mode and optionally Launch app at startup (`Запустить приложение при старте`). Disable the Gadget option when using the root-server scenario. Start capture and repeat the network action from process startup. Disable launch-at-start to attach to a running app.

@@ -65,6 +65,10 @@ class Adb(private val settings: Settings) {
     suspend fun device(serial: String, vararg args: String, timeout: Long = 30000) =
         run("-s", serial, *args, timeout = timeout)
 
+    internal suspend fun rootShell(serial: String) = resolveRootShell { command ->
+        device(serial, "shell", command, timeout = 8000)
+    }
+
     suspend fun shell(serial: String, command: String): String {
         val result = device(serial, "shell", command)
         val output = result.requireSuccess()

@@ -90,11 +90,12 @@ fun DevicesScreen(model: AppState) {
                         val target = connection.serial()
                         val adb = Adb(model.settings.uiState.value)
                         val current = adb.shell(target, "id")
-                        val root = adb.device(target, "shell", "su -c id", timeout = 8000)
+                        val root = adb.rootShell(target)
+                        val elevated = adb.shell(target, root.command("id"))
                         model.outputs +=
                             OutputWindow(
                                 title = tr("Root access"),
-                                text = "adbd: $current\nsu: ${root.text}",
+                                text = "adbd: $current\nsu: $elevated",
                             )
                     }
                 }
