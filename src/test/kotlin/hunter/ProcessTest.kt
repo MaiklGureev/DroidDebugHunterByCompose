@@ -56,11 +56,24 @@ object ProcessFixture {
                 System.err.println("fixture failure")
                 kotlin.system.exitProcess(7)
             }
+            "short-output" -> {
+                print("device\n27042\nЮникод ✓")
+                System.err.print("final stderr ✓")
+            }
         }
     }
 }
 
 class ProcessTest {
+    @Test
+    fun `short commands preserve final stdout and stderr across repeated exits`() = runBlocking {
+        repeat(30) {
+            val result = Processes.run(command("short-output"), timeoutMs = 10000)
+            assertEquals(0, result.code)
+            assertEquals("device\n27042\nЮникод ✓", result.output)
+            assertEquals("final stderr ✓", result.error)
+        }
+    }
     @Test
     fun `runtime check selects a device and shuts down without touching user data`(
         @TempDir directory: Path

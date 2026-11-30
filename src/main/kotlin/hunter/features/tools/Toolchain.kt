@@ -196,7 +196,13 @@ object ToolInspector {
     """
             .trimIndent()
 
-    suspend fun inspect(config: Settings): List<ToolFinding> {
+    suspend fun inspect(config: Settings): List<ToolFinding> =
+        inspect(config, setOf("frida", "fridaTools", "mitmproxy", "mitmproxyRs"))
+
+    /** Capture preflight imports only the Python engine used by that capture mode. */
+    suspend fun inspect(config: Settings, modules: Set<String>): List<ToolFinding> {
+        val capture = modules.any { it in setOf("frida", "fridaTools") }
+        val vpn = modules.any { it in setOf("mitmproxy", "mitmproxyRs") }
         val findings = mutableListOf<ToolFinding>()
         try {
             findings += ToolFinding("goproxy", BundledProxy.version(), tr("Bundled with the app. No Python, pip or WinDivert required."))
@@ -222,13 +228,13 @@ object ToolInspector {
         try {
             val result =
                 Processes.run(
-                        listOf(config.pythonCommand, "-c", probe, "capture"),
-                        config.environment("capture"),
+                        listOf(config.pythonCommand, "-c", probe, if (capture) "capture" else "proxy"),
+                        config.environment(if (capture) "capture" else "proxy"),
                         20000,
                     )
                     .requireSuccess()
             val info = parseObject(result)
-            val proxyInfo =
+            val proxyInfo = if (!vpn) JsonObject() else if (!capture) info else
                 try {
                     parseObject(
                         Processes.run(
@@ -273,7 +279,7 @@ object ToolInspector {
                         else "",
                     failed = bits != 64,
                 )
-            for (id in listOf("frida", "fridaTools", "mitmproxy", "mitmproxyRs")) {
+            for (id in listOf("frida", "fridaTools", "mitmproxy", "mitmproxyRs").filter { it in modules }) {
                 val module =
                     (if (id in listOf("mitmproxy", "mitmproxyRs")) proxyInfo else info)
                         .obj(id)
@@ -298,7 +304,7 @@ object ToolInspector {
         } catch (e: Exception) {
             logHandledFailure("tools", "Python package check failed", e)
             findings += ToolFinding("python", null, config.pythonCommand + "\n" + e.message, true)
-            for (id in listOf("frida", "fridaTools", "mitmproxy", "mitmproxyRs")) findings +=
+            for (id in listOf("frida", "fridaTools", "mitmproxy", "mitmproxyRs").filter { it in modules }) findings +=
                 ToolFinding(id, null)
         }
         val apk = withContext(Dispatchers.IO) { ToolLayout.wireGuardApk(config) }

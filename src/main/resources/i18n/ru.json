@@ -765,5 +765,9 @@
   "This deletes the application log and its previous file.": "Записи текущего и предыдущего файлов журнала будут удалены.",
   "Clearing application log": "Очистка журнала приложения",
   "Application log cleared": "Журнал приложения очищен",
-  "Choose a different file for the log export.": "Выберите для выгрузки другой файл."
+  "Choose a different file for the log export.": "Выберите для выгрузки другой файл.",
+  "Prepare the required capture tools on Connection before starting: {0}": "Перед запуском подготовьте нужные инструменты захвата на вкладке «Подключение»: {0}",
+  "Device unavailable. Reconnect or authorize Android and check readiness again. ADB state: {0}": "Устройство недоступно. Переподключите или авторизуйте Android и снова проверьте готовность. Состояние ADB: {0}",
+  "Empty response": "Пустой ответ",
+  "Frida cannot launch apps on this Android build. With a root server: Open the app manually, disable Launch app at startup and retry. Capture will start after attachment; early startup requests will be missed. Rootless Gadget requires app launch and cannot use this workaround. Alternatively, use HTTP(S) proxy.": "Frida не может запускать приложения на этой сборке Android. При работе с root-сервером откройте приложение вручную, отключите «Запустить приложение при старте» и повторите захват. Захват начнётся после подключения; первые запросы при запуске будут пропущены. Gadget без root требует запуска приложения и не поддерживает этот обход. Также можно использовать HTTP(S)-прокси."
 }

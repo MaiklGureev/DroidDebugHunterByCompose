@@ -765,5 +765,9 @@
   "This deletes the application log and its previous file.": "This deletes the application log and its previous file.",
   "Clearing application log": "Clearing application log",
   "Application log cleared": "Application log cleared",
-  "Choose a different file for the log export.": "Choose a different file for the log export."
+  "Choose a different file for the log export.": "Choose a different file for the log export.",
+  "Prepare the required capture tools on Connection before starting: {0}": "Prepare the required capture tools on Connection before starting: {0}",
+  "Device unavailable. Reconnect or authorize Android and check readiness again. ADB state: {0}": "Device unavailable. Reconnect or authorize Android and check readiness again. ADB state: {0}",
+  "Empty response": "Empty response",
+  "Frida cannot launch apps on this Android build. With a root server: Open the app manually, disable Launch app at startup and retry. Capture will start after attachment; early startup requests will be missed. Rootless Gadget requires app launch and cannot use this workaround. Alternatively, use HTTP(S) proxy.": "Frida cannot launch apps on this Android build. With a root server: Open the app manually, disable Launch app at startup and retry. Capture will start after attachment; early startup requests will be missed. Rootless Gadget requires app launch and cannot use this workaround. Alternatively, use HTTP(S) proxy."
 }

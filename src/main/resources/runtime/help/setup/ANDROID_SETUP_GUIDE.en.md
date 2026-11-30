@@ -42,6 +42,8 @@ Use **Check readiness** on **Connection**. The Frida checklist shows the active 
 
 Select a package, OkHttp mode and optionally Launch app at startup (`Запустить приложение при старте`). Disable the Gadget option when using the root-server scenario. Start capture and repeat the network action from process startup. Disable launch-at-start to attach to a running app.
 
+If Frida reports `unable to locate android.os.Process.setArgV0() slot`, app launch is incompatible with this Android build. For the root-server scenario, open the target app manually, disable **Launch app at startup**, then retry capture. Attachment misses requests sent before it completes. HTTP(S) proxy is another option; rootless Gadget requires app launch and cannot use this attachment workaround.
+
 The agent targets compatible OkHttp 3/4 APIs. If they are absent, check the process, cache and network stack, then try Native TLS or proxy/VPN. These agents do not disable certificate verification. `SSLHandshakeException` alone does not prove pinning.
 
 ### Frida · Native TLS
@@ -62,7 +64,7 @@ The checklist verifies `run-as` and the local Gadget ELF for the selected app AB
 
 1. Select the device, package and VPN mode. Set a computer IP/DNS name reachable from Android and a UDP port. Genymotion VirtualBox commonly uses `10.0.3.2`, Android Emulator `10.0.2.2`; a physical phone uses the computer's LAN address.
 2. If WireGuard is missing from the selected Android profile, get the APK through tool settings and click **Install WireGuard on Android**. Then use **Prepare profile** and **Send VPN profile**. On Android, import `Download/ddh.conf` using **+ → Import from file** and keep the tunnel name `ddh`.
-3. Preparing the profile also prepares the CA. For HTTPS, click **Send CA**, then install it as a **CA certificate** on Android. The target app must trust it.
+3. Preparing the profile also prepares the CA. Both operations use the bundled component and work offline without Python or mitmproxy packages; VPN capture still requires the separate mitmproxy/Python backend. For HTTPS, click **Send CA**, then install it as a **CA certificate** on Android. The target app must trust it.
 4. Allow inbound UDP to the chosen port for the actual Python executable in the firewall. Start capture on the computer, enable the Android tunnel and confirm VPN consent.
 5. Enable WireGuard **Remote control** for automatic shutdown of the owned tunnel. Otherwise verify tunnel shutdown manually when stopping capture.
 

@@ -48,9 +48,11 @@ class FridaForward private constructor(
 
     companion object {
         suspend fun open(adb: Adb, serial: String): FridaForward = withContext(NonCancellable) {
-            val port = adb.device(serial, "forward", "tcp:0", FRIDA_REMOTE_PORT, timeout = 5000)
-                .requireSuccess().toIntOrNull()
-            check(port != null && port in 1..65535) { tr("ADB forward did not return a port") }
+            val response = adb.device(serial, "forward", "tcp:0", FRIDA_REMOTE_PORT, timeout = 5000).requireSuccess()
+            val port = response.toIntOrNull()
+            check(port != null && port in 1..65535) {
+                tr("ADB forward did not return a port") + ": " + response.ifBlank { tr("Empty response") }.take(256)
+            }
             FridaForward(adb, serial, port)
         }
     }

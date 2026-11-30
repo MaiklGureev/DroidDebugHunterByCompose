@@ -196,12 +196,20 @@ class CaptureSession(
         if (mode == CaptureMode.Proxy) {
             check(BundledProxy.version() == BundledProxy.VERSION)
         } else {
-            ToolInspector.inspect(settings)
-                .filter { it.id in relevantTools && it.warning }
-                .forEach { log(it.summary) }
+            val findings = ToolInspector.inspect(settings, relevantTools)
+            findings.filter { it.id in relevantTools && it.warning }.forEach { log(it.summary) }
+            // A manually installed module can import successfully without distribution metadata.
+            // Unknown versions remain warnings; only failed checks block capture.
+            val unavailable = findings.filter { it.id in relevantTools && it.failed }
+            check(unavailable.isEmpty()) {
+                tr("Prepare the required capture tools on Connection before starting: {0}",
+                    unavailable.joinToString { it.title })
+            }
         }
-        check(adb.device(serial, "get-state").requireSuccess() == "device") {
-            tr("Device unauthorized / unavailable")
+        val deviceState = adb.device(serial, "get-state").requireSuccess()
+        check(deviceState == "device") {
+            tr("Device unavailable. Reconnect or authorize Android and check readiness again. ADB state: {0}",
+                deviceState.ifBlank { tr("Empty response") }.take(256))
         }
         if (mode.capturesSingleApp) {
             requireNotNull(app) { tr("Select an app") }
@@ -306,6 +314,11 @@ class CaptureSession(
                 ),
             )
         process = owned
+        val engineOutput = java.util.concurrent.atomic.AtomicReference("")
+        fun rememberOutput(line: String) {
+            if (line.isNotBlank() && !line.contains("PrivateKey", true))
+                engineOutput.updateAndGet { (it + "\n" + line).takeLast(4000) }
+        }
         reader =
             scope.launch(Dispatchers.IO) {
                 try {
@@ -338,22 +351,25 @@ class CaptureSession(
                                         "ready" -> ready.complete(Unit)
                                         "unsupported" ->
                                             ready.completeExceptionally(
-                                                IllegalStateException(event.text("message"))
+                                                IllegalStateException(captureFailure(event.text("message")))
                                             )
                                     }
                                     event.addProperty("deviceSerial", serial)
                                     if (!event.has("source"))
                                         event.addProperty("source", mode.title)
                                     onEvent(event)
-                                } else if (line.isNotBlank() && !line.contains("PrivateKey", true))
+                                } else if (line.isNotBlank() && !line.contains("PrivateKey", true)) {
+                                    rememberOutput(line)
                                     log(line.take(4000))
+                                }
                             },
-                            { if (!it.contains("PrivateKey", true)) log(it.take(4000)) },
+                            { if (!it.contains("PrivateKey", true)) { rememberOutput(it); log(it.take(4000)) } },
                         )
                     if (!stopping) {
                         ready.completeExceptionally(
                             IllegalStateException(
-                                tr("The engine exited (code {0}). See the journal.", code)
+                                captureFailure(tr("The engine exited (code {0}). See the journal.", code) +
+                                    engineOutput.get().takeIf { it.isNotBlank() }.orEmpty())
                             )
                         )
                         log(tr("Engine exited: {0}", code))

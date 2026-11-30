@@ -95,22 +95,25 @@ object Processes {
     private suspend fun readLimited(stream: InputStream, process: Process, limit: Int): String {
         val result = ByteArrayOutputStream()
         val buffer = ByteArray(8192)
+        var exitDeadline: Long? = null
         while (true) {
             currentCoroutineContext().ensureActive()
+            if (!process.isAlive && exitDeadline == null)
+                exitDeadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(50)
             val available = stream.available()
             if (available > 0) {
                 val n = stream.read(buffer, 0, minOf(buffer.size, available))
                 if (n < 0) break
                 if (result.size() < limit) result.write(buffer, 0, minOf(n, limit - result.size()))
             } else if (!process.isAlive) {
-                // Frida helpers and shared ADB daemons may inherit the pipe handles.
-                // Drain the parent's final bytes, then stop at its exit, not at child EOF.
-                // The process may have written its last bytes between the first
-                // availability check and the exit check.
-                if (stream.available() == 0) break
+                // Allow a bounded final drain after exit, including launcher/reaper races.
+                // Descendants can hold the handles indefinitely, so EOF is not required.
+                if (exitDeadline != null && System.nanoTime() >= exitDeadline) break
+                delay(2)
             } else {
                 delay(10)
             }
+            if (exitDeadline != null && System.nanoTime() >= exitDeadline) break
         }
         return result.toString(Charsets.UTF_8)
     }
