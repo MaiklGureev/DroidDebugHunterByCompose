@@ -15,6 +15,7 @@
 | Windows / macOS / Linux | [Платформы](PLATFORMS.ru.md) | [Platforms](PLATFORMS.md) |
 | Архитектура | [Архитектура](ARCHITECTURE.ru.md) | [Architecture](ARCHITECTURE.md) |
 | Выпуск релизов | [Выпуск](RELEASING.ru.md) | [Releasing](RELEASING.md) |
+| Релиз 1.1.7 | [Изменения](releases/1.1.7.ru.md) | [Notes](releases/1.1.7.md) |
 | Релиз 1.1.6 | [Изменения](releases/1.1.6.ru.md) | [Notes](releases/1.1.6.md) |
 | Релиз 1.1.5 | [Изменения](releases/1.1.5.ru.md) | [Notes](releases/1.1.5.md) |
 | Релиз 1.1.4 | [Изменения](releases/1.1.4.ru.md) | [Notes](releases/1.1.4.md) |

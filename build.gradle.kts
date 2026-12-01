@@ -9,7 +9,7 @@ plugins {
 
 group = "ru.gureev"
 
-version = "1.1.6"
+version = "1.1.7"
 
 repositories {
     mavenCentral()
@@ -93,7 +93,7 @@ compose.desktop {
             appResourcesRootDir.set(layout.projectDirectory.dir("desktop-resources"))
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "DroidDebugHunterByCompose"
-            packageVersion = "1.1.6"
+            packageVersion = "1.1.7"
             description = "Android debugging and traffic inspection"
             vendor = "DroidDebugHunter"
             modules("java.desktop", "java.net.http", "java.prefs", "jdk.unsupported")
