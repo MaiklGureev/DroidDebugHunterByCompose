@@ -16,6 +16,8 @@ A shared UID can cover multiple packages. Isolated processes with other UIDs are
 
 Choose buffers (`main + system + crash`, `all`, individual buffers) and history size before starting. Text/Regex, minimum level, tag, PID, TID, UID and device filters apply to accumulated rows. RE2/J does not support lookbehind/backreferences; invalid expressions show an error.
 
+If Android lacks the initial history limit (`logcat -T`), recording starts with the lines currently retained in the selected buffers and then continues live. Memory and row limits still apply.
+
 Disable auto-scroll to inspect history. Ctrl/Shift + click selects multiple rows; Ctrl+C copies selected visible rows. Enter/double-click opens details.
 
 ## Export and memory

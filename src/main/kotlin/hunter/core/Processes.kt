@@ -60,6 +60,7 @@ object Processes {
     ): CommandResult =
         withContext(Dispatchers.IO) {
             val log = currentCoroutineContext()[ApplicationLog]
+            val executable = args.firstOrNull()?.let { File(it).name }.orEmpty()
             val started = System.nanoTime()
             val process = start(args, env, log)
             try {
@@ -74,15 +75,22 @@ object Processes {
                         try {
                             val code = runInterruptible { process.waitFor() }
                             val elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)
-                            log?.debug("process", "PID ${process.pid()} exited with code $code · ${elapsed} ms")
+                            log?.debug("process", "$executable · PID ${process.pid()} exited with code $code · ${elapsed} ms")
                             CommandResult(code, output.await(), error.await())
                         } finally {
                             if (!isActive) kill(process, terminateDescendants)
                         }
                     }
                 }
+            } catch (failure: TimeoutCancellationException) {
+                if (currentCoroutineContext().isActive)
+                    log?.warning("process", "$executable · PID ${process.pid()} exceeded ${timeoutMs} ms")
+                throw failure
+            } catch (failure: CancellationException) {
+                log?.debug("process", "$executable · PID ${process.pid()} cancelled")
+                throw failure
             } catch (failure: Exception) {
-                log?.debug("process", "PID ${process.pid()} interrupted · ${failure.javaClass.simpleName}")
+                log?.warning("process", "$executable · PID ${process.pid()} failed", failure)
                 throw failure
             } finally {
                 reap(process, terminateDescendants)

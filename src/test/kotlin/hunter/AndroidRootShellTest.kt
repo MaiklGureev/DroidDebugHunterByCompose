@@ -50,6 +50,23 @@ class AndroidRootShellTest {
     }
 
     @Test
+    fun `AOSP su without recognizable help falls back only to a safe UID probe`() = runTest {
+        val commands = mutableListOf<String>()
+        val shell = resolveRootShell {
+            commands += it
+            when (it) {
+                "id -u" -> CommandResult(0, "2000", "")
+                "su --help" -> CommandResult(1, "", "")
+                "su -c 'id -u'" -> CommandResult(1, "", "su: invalid uid/gid '-c'")
+                "su 0 sh -c 'id -u'" -> CommandResult(0, "0", "")
+                else -> error("Unexpected root probe: $it")
+            }
+        }
+        assertEquals(AndroidRootShell.SuUid, shell)
+        assertEquals(listOf("id -u", "su --help", "su -c 'id -u'", "su 0 sh -c 'id -u'"), commands)
+    }
+
+    @Test
     fun `installed su without root permission does not report root available`() = runTest {
         val failure = assertFailsWith<IllegalStateException> {
             resolveRootShell {

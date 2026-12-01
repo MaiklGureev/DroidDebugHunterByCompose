@@ -50,24 +50,63 @@ enum class AdbAction(
 class Adb(private val settings: Settings) {
     suspend fun run(vararg args: String, timeout: Long = 30000): CommandResult {
         val log = currentCoroutineContext()[ApplicationLog]
-        val action = args.getOrNull(if (args.firstOrNull() == "-s") 2 else 0).orEmpty()
-        log?.debug("adb", "Command · $action")
-        // ADB can start the shared daemon as a descendant of this client.
-        return Processes.run(
-            listOf(settings.adbCommand) + args,
-            timeoutMs = timeout,
-            terminateDescendants = false,
-        ).also { result ->
-            if (result.code != 0) log?.warning("adb", "Command $action exited with code ${result.code}")
+        val offset = if (args.firstOrNull() == "-s") 2 else 0
+        val serial = args.getOrNull(1)?.takeIf { offset == 2 }
+        val action = args.getOrNull(offset).orEmpty()
+        val operation = if (action == "shell") {
+            val command = args.drop(offset + 1).firstOrNull { it != "-T" }.orEmpty()
+            val verb = command.substringBefore(' ').takeIf { it.matches(Regex("[a-z][a-z0-9_-]*")) }
+            listOfNotNull(action, verb).joinToString(" ")
+        } else action
+        val target = serial?.let { " · ${AndroidConnection.forSerial(it).title} $it" }.orEmpty()
+        val context = "$operation$target"
+        log?.debug("adb", "Command · $context")
+        try {
+            // ADB can start the shared daemon as a descendant of this client.
+            return Processes.run(
+                listOf(settings.adbCommand) + args,
+                timeoutMs = timeout,
+                terminateDescendants = false,
+            ).also { result ->
+                if (result.code != 0) {
+                    // Shell stdout may be log data. Pairing arguments and responses may contain the code.
+                    val detail = when {
+                        action == "pair" || operation == "shell logcat" -> ""
+                        action == "shell" -> result.error.trim()
+                        else -> result.text
+                    }.take(1000)
+                    val message = "Command $context exited with code ${result.code}" +
+                        detail.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
+                    if (detail.isBlank() && result.code == 1) log?.debug("adb", message)
+                    else log?.warning("adb", message)
+                }
+            }
+        } catch (e: TimeoutCancellationException) {
+            currentCoroutineContext().ensureActive()
+            log?.warning("adb", "Command $context exceeded ${timeout} ms")
+            throw e
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log?.warning("adb", "Could not execute $context", e)
+            throw e
         }
     }
 
     suspend fun device(serial: String, vararg args: String, timeout: Long = 30000) =
         run("-s", serial, *args, timeout = timeout)
 
+    internal suspend fun requireOnline(serial: String) {
+        val state = device(serial, "get-state", timeout = 5000)
+        check(state.code == 0 && state.output.trim() == "device") {
+            tr("Device unavailable. Reconnect or authorize Android and check readiness again. ADB state: {0}",
+                state.text.ifBlank { tr("Empty response") }.take(256))
+        }
+    }
+
     internal suspend fun rootShell(serial: String) = resolveRootShell { command ->
         device(serial, "shell", command, timeout = 8000)
-    }
+    }.also { currentCoroutineContext()[ApplicationLog]?.debug("adb", "Root shell · $serial · ${it.name}") }
 
     suspend fun shell(serial: String, command: String): String {
         val result = device(serial, "shell", command)
@@ -96,7 +135,12 @@ class Adb(private val settings: Settings) {
         val success =
             if (code.isBlank()) Regex("(?im)^(?:already )?connected to ")
             else Regex("(?im)^successfully paired to ")
-        check(result.code == 0 && success.containsMatchIn(output)) {
+        val connected = result.code == 0 && success.containsMatchIn(output)
+        val log = currentCoroutineContext()[ApplicationLog]
+        val action = if (code.isBlank()) "connect" else "pair"
+        if (connected) log?.info("adb", "Wi-Fi $action succeeded · $address")
+        else log?.warning("adb", "Wi-Fi $action failed · $address · code=${result.code}")
+        check(connected) {
             if (code.isBlank()) result.text.ifBlank { tr("Could not connect over Wi-Fi") }
             else tr("Pairing failed. Open a new pairing code on Android and try again.")
         }
@@ -218,6 +262,14 @@ class Adb(private val settings: Settings) {
             .toList()
     }
 
+    private suspend fun recentLogs(serial: String, filter: String): String {
+        val args = AndroidLogcat.command + listOf("-d", "-t", "200", filter, "-v", "threadtime", quote("*:V"))
+        val result = device(serial, *args.toTypedArray())
+        // Log lines can contain text that would look like a shell error.
+        check(result.code == 0) { result.error.trim().ifBlank { tr("Exit code: {0}", result.code) } }
+        return result.output.trim()
+    }
+
     internal suspend fun launcherActivity(serial: String, user: Int, packageName: String): String {
         validateName(packageName)
         return shell(
@@ -300,12 +352,16 @@ class Adb(private val settings: Settings) {
                 "am start ${if (debugging) "-D" else "-W"} --user $user -n ${quote(launcher)}",
             )
         if (action == AdbAction.AppProcesses || action == AdbAction.AppLogs) {
-            val ids = pids(serial, app!!)
+            val target = requireNotNull(app)
+            val uid = target.uid
+            if (action == AdbAction.AppLogs && uid != null && logcatCapabilities(serial).filterUid)
+                return recentLogs(serial, "--uid=$uid")
+            val ids = pids(serial, target)
             if (action == AdbAction.AppProcesses)
                 return "PID: ${ids.joinToString().ifBlank { tr("no processes running") }}"
-            check(ids.isNotEmpty()) { tr("The app is not running") }
+            if (ids.isEmpty()) return tr("Open the app first to read recent logs on this Android version.")
             return ids.take(8)
-                .map { "PID $it\n" + shell(serial, "logcat -d -t 200 --pid=$it -v threadtime") }
+                .map { "PID $it\n" + recentLogs(serial, "--pid=$it") }
                 .joinToString("\n\n")
         }
         val commands =

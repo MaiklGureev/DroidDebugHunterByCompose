@@ -14,7 +14,7 @@ import hunter.core.text
 import hunter.core.tr
 import hunter.features.android.Adb
 import hunter.features.android.AndroidApp
-import hunter.features.android.Device
+import hunter.features.android.AndroidConnection
 import hunter.features.connection.FridaForward
 import hunter.features.settings.Settings
 import hunter.features.tools.ToolInspector
@@ -145,6 +145,9 @@ class ProxyLease(
         )
         touched = true
         for (key in keys.drop(1) + keys.first()) put(key, intended.getValue(key))
+        currentCoroutineContext()[ApplicationLog]?.info(
+            "capture", "Android proxy configured · $serial · ${remote} → ${host}",
+        )
     }
 
     private suspend fun put(key: String, value: String) {
@@ -164,6 +167,7 @@ class ProxyLease(
                     if (original[key] == "null") adb.shell(serial, "settings delete global $key")
                     else put(key, original.getValue(key))
                 }
+                currentCoroutineContext()[ApplicationLog]?.info("capture", "Android proxy restored · $serial")
             } else log(tr("Proxy changed by another owner; new settings preserved"))
             touched = false
         }
@@ -188,7 +192,7 @@ class CaptureSession(
     private val scope: CoroutineScope,
     private val onEvent: suspend (JsonObject) -> Unit,
     private val log: (String) -> Unit,
-    private val onEnded: () -> Unit,
+    private val onEnded: (String) -> Unit,
 ) : StreamSession {
     private val adb = Adb(settings)
     private var process: StreamingProcess? = null
@@ -202,6 +206,16 @@ class CaptureSession(
     private val ready = CompletableDeferred<Unit>()
 
     override suspend fun start() {
+        val journal = currentCoroutineContext()[ApplicationLog]
+        val connectionId = "${AndroidConnection.forSerial(serial).title} $serial"
+        val target = "$mode · $connectionId" + (app?.let { " · ${it.packageName} (user=${it.user}, uid=${it.uid})" } ?: "")
+        val transport = when {
+            mode.isFrida -> if (settings.gadget) "Gadget" else "frida-server"
+            mode == CaptureMode.Vpn -> "WireGuard"
+            else -> "ADB reverse"
+        }
+        journal?.info("capture", "Starting · $target · $transport" +
+            if (mode.isFrida) " · spawn=${settings.spawn}" else "")
         val relevantTools =
             setOf("adb") + when (mode) {
                 CaptureMode.Proxy -> setOf("goproxy")
@@ -221,11 +235,7 @@ class CaptureSession(
                     unavailable.joinToString { it.title })
             }
         }
-        val deviceState = adb.device(serial, "get-state").requireSuccess()
-        check(deviceState == "device") {
-            tr("Device unavailable. Reconnect or authorize Android and check readiness again. ADB state: {0}",
-                deviceState.ifBlank { tr("Empty response") }.take(256))
-        }
+        adb.requireOnline(serial)
         if (mode.capturesSingleApp) {
             requireNotNull(app) { tr("Select an app") }
             adb.validateApp(serial, app)
@@ -275,6 +285,7 @@ class CaptureSession(
                 command
             } else {
                 val version = ToolInspector.fridaVersion(settings)
+                journal?.info("capture", "Frida client=$version · target=${ToolPolicy.target("frida")} · $transport")
                 if (version != ToolPolicy.target("frida")) log(ToolPolicy.notice("frida", version))
                 var gadget: File? = null
                 val connection: List<String>
@@ -337,6 +348,7 @@ class CaptureSession(
                 ),
             )
         process = owned
+        val ended = CompletableDeferred<String>()
         val engineOutput = java.util.concurrent.atomic.AtomicReference("")
         fun rememberOutput(line: String) {
             if (line.isNotBlank() && !line.contains("PrivateKey", true))
@@ -344,6 +356,9 @@ class CaptureSession(
         }
         reader =
             scope.launch(Dispatchers.IO) {
+                fun recordEnd(message: String) {
+                    if (ended.complete(message)) ready.completeExceptionally(IllegalStateException(message))
+                }
                 try {
                     val code =
                         owned.read(
@@ -373,9 +388,15 @@ class CaptureSession(
                                     when (event.text("kind")) {
                                         "ready" -> ready.complete(Unit)
                                         "unsupported" ->
-                                            ready.completeExceptionally(
-                                                IllegalStateException(captureFailure(event.text("message")))
-                                            )
+                                            recordEnd(captureFailure(event.text("message")))
+                                        "app-not-running" ->
+                                            recordEnd(tr("Open the app on Android before attaching Frida."))
+                                        "ended" -> {
+                                            val reason = event.text("reason")
+                                            journal?.warning("capture", "Frida detached · $target · $transport · " +
+                                                "reason=$reason · PID=${event.text("pid")} · ${event.text("summary")}")
+                                            recordEnd(captureDetachMessage(reason))
+                                        }
                                     }
                                     event.addProperty("deviceSerial", serial)
                                     if (!event.has("source"))
@@ -389,26 +410,28 @@ class CaptureSession(
                             { if (!it.contains("PrivateKey", true)) { rememberOutput(it); log(it.take(4000)) } },
                         )
                     if (!stopping) {
-                        ready.completeExceptionally(
-                            IllegalStateException(
-                                captureFailure(tr("The engine exited (code {0}). See the journal.", code) +
-                                    engineOutput.get().takeIf { it.isNotBlank() }.orEmpty())
-                            )
-                        )
-                        log(tr("Engine exited: {0}", code))
+                        if (!ended.isCompleted) {
+                            val reason = tr("The engine exited (code {0}). See the journal.", code)
+                            val detail = reason + engineOutput.get()
+                            val message = if (mode.isFrida) captureFailure(detail) else detail
+                            recordEnd(if (ready.isCompleted && message == detail) reason else message)
+                        }
+                        journal?.warning("capture", "Engine exited · $target · $transport · code=$code · ${ended.await()}")
                     }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     logHandledFailure("capture", "Engine output reader failed", e)
-                    ready.completeExceptionally(e)
-                    log(tr("Engine error: {0}", e.message))
+                    recordEnd(tr("Engine error: {0}", e.message))
                 } finally {
-                    if (!stopping) onEnded()
+                    if (!stopping) onEnded(
+                        if (ended.isCompleted) withContext(NonCancellable) { ended.await() }
+                        else tr("The capture engine exited. See the journal for details."),
+                    )
                 }
             }
         withTimeout(45000) { ready.await() }
-        check(reader?.isActive == true) { tr("The engine exited after confirming readiness") }
+        if (ended.isCompleted) error(ended.await())
         gadgetDebugState?.let { state ->
             gadgetRecovery.remember(serial, state.copy(interrupted = false))
             if (state.canRestoreWhileAttached && restoreGadgetDebugState()) gadgetDebugState = null
@@ -417,6 +440,7 @@ class CaptureSession(
             proxy = ProxyLease(adb, serial, log)
             proxy!!.start(args.last().toInt())
         }
+        journal?.info("capture", "Active · $target · $transport")
     }
 
     private suspend fun restoreGadgetDebugState(): Boolean = try {

@@ -47,7 +47,7 @@ class TrafficViewModel internal constructor(
     private val showTraffic: () -> Unit,
     private val createSession: (
         Settings, String, CaptureMode, AndroidApp?, CoroutineScope,
-        suspend (JsonObject) -> Unit, (String) -> Unit, () -> Unit,
+        suspend (JsonObject) -> Unit, (String) -> Unit, (String) -> Unit,
     ) -> StreamSession = ::CaptureSession,
 ) {
     private val state = MutableStateFlow(TrafficUiState())
@@ -81,12 +81,12 @@ class TrafficViewModel internal constructor(
             check(session == null)
             val targetApp = if (mode.capturesSingleApp) requireNotNull(app) { tr("Select an app") } else null
             lateinit var owned: StreamSession
-            owned = createSession(config, serial, mode, targetApp, scope, events::send, report) {
+            owned = createSession(config, serial, mode, targetApp, scope, events::send, report) { failure ->
                 scope.launch {
                     sessionMutex.withLock {
                         if (session === owned) {
                             stopSession()
-                            showError(tr("The capture engine exited. See the journal for details."))
+                            showError(failure)
                         }
                     }
                 }
@@ -135,7 +135,7 @@ class TrafficViewModel internal constructor(
 
     private fun accept(event: JsonObject): Boolean {
         when (event.text("kind")) {
-            "ready", "unsupported", "status", "identity" -> {
+            "ready", "unsupported", "status", "identity", "ended", "app-not-running" -> {
                 val message = event.text("message")
                 if (message.isNotBlank()) report(message)
                 return false

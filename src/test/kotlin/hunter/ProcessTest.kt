@@ -29,6 +29,7 @@ object ProcessFixture {
                 File(args[1]).writeText(ProcessHandle.current().pid().toString())
                 Thread.sleep(120000)
             }
+            "idle" -> Thread.sleep(120000)
             "shared-daemon-client" -> {
                 val child = ProcessBuilder(args.drop(2))
                     .redirectOutput(ProcessBuilder.Redirect.DISCARD)
@@ -130,10 +131,9 @@ class ProcessTest {
     @Test
     fun `exited client returns final output even when a shared child keeps its pipes open`(@TempDir directory: Path) = runBlocking {
         val childPid = directory.resolve("child-pid.txt").toFile()
-        val childReady = directory.resolve("child-ready.txt").toFile()
         try {
             val result = Processes.run(
-                command("exit-with-inherited-pipes", childPid.path, *command("sleep", childReady.path).toTypedArray()),
+                command("exit-with-inherited-pipes", childPid.path, *command("idle").toTypedArray()),
                 timeoutMs = 6000, terminateDescendants = false,
             )
             assertEquals(0, result.code, result.text)
@@ -159,9 +159,8 @@ class ProcessTest {
     @Test
     fun `streaming client drains final lines without waiting for inherited pipe handles`(@TempDir directory: Path) = runBlocking {
         val childPid = directory.resolve("child-pid.txt").toFile()
-        val childReady = directory.resolve("child-ready.txt").toFile()
         val stream = StreamingProcess.start(
-            command("exit-with-inherited-pipes", childPid.path, *command("sleep", childReady.path).toTypedArray()),
+            command("exit-with-inherited-pipes", childPid.path, *command("idle").toTypedArray()),
             terminateDescendants = false,
         )
         val stdout = mutableListOf<String>()

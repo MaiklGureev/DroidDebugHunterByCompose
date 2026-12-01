@@ -73,6 +73,37 @@ class StreamViewModelTest {
     }
 
     @Test
+    fun `capture surfaces the active session failure and ignores a replaced session exit`() = runTest {
+        val settings = Settings(tools = "unused")
+        val onExit = mutableListOf<(String) -> Unit>()
+        val errors = mutableListOf<String>()
+        val traffic = TrafficViewModel(
+            scope = backgroundScope,
+            settings = { settings },
+            appName = { "" },
+            runTask = { _, block -> launch { block() } },
+            report = {},
+            showStatus = {},
+            showError = { errors.add(it) },
+            showTraffic = {},
+            createSession = { _, _, _, _, _, _, _, ended ->
+                onExit += ended
+                TestSession()
+            },
+        )
+        traffic.start(settings, "device", CaptureMode.Proxy, null)
+        traffic.stop()
+        traffic.start(settings, "device", CaptureMode.Proxy, null)
+        onExit[0]("stale failure")
+        runCurrent()
+        assertTrue(traffic.uiState.value.running)
+        onExit[1]("target process exited")
+        runCurrent()
+        assertFalse(traffic.uiState.value.running)
+        assertEquals(listOf("target process exited"), errors)
+    }
+
+    @Test
     fun `diagnostics keep app identity for package and UID filters`() {
         val event = parseObject("""{"kind":"diagnostic","packageName":"com.example.app","uid":"10123","appId":"10123"}""")
         val exchange = requireNotNull(applyCaptureEvent(null, event, "Test app"))

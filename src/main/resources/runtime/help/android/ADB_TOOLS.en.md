@@ -24,7 +24,7 @@ Grant/revoke applies to dangerous runtime permissions declared by the app. It ca
 
 ## Results and files
 
-Results open in separate windows. Copy all (`Копировать всё`) and Save TXT (`Сохранить TXT`) preserve full output; Esc closes the window. Compare multiple windows if needed. Recent logs is a finite snapshot of the selected app's processes, not an automatic fallback to all-system Logcat.
+Results open in separate windows. Copy all (`Копировать всё`) and Save TXT (`Сохранить TXT`) preserve full output. Esc closes the window. Compare multiple windows if needed. Recent logs shows entries for the selected app's UID, including after its processes exit. On Android without the `--uid` filter, the command uses the selected app's running PIDs.
 
 ADB tools provides file push/pull and APK installation. Use accessible Android paths; private data is subject to device permissions. Turning off Wi-Fi can disconnect wireless ADB; restore networking on the phone or use USB.
 

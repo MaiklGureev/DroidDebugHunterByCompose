@@ -18,11 +18,18 @@ internal suspend fun resolveRootShell(run: suspend (String) -> CommandResult): A
     val current = run("id -u")
     if (current.code == 0 && current.output.trim() == "0") return AndroidRootShell.Direct
     val help = run("su --help")
-    val shell = if (help.text.contains("su [WHO [COMMAND...]]")) AndroidRootShell.SuUid
+    val shell = if (help.text.contains("su [WHO", ignoreCase = true) ||
+        help.text.contains("invalid uid/gid", ignoreCase = true)) AndroidRootShell.SuUid
         else AndroidRootShell.SuCommand
     val probe = run(shell.command("id -u"))
-    check(probe.code == 0 && probe.output.trim() == "0") {
-        tr("Use a root-enabled test device or choose Gadget for a debuggable app.") + "\n" + probe.text
-    }
-    return shell
+    if (probe.code == 0 && probe.output.trim() == "0") return shell
+    val verified = if (shell == AndroidRootShell.SuCommand &&
+        probe.text.contains("invalid uid/gid", ignoreCase = true)) {
+        val fallback = run(AndroidRootShell.SuUid.command("id -u"))
+        if (fallback.code == 0 && fallback.output.trim() == "0") return AndroidRootShell.SuUid
+        fallback
+    } else probe
+    error(
+        tr("Use a root-enabled test device or choose Gadget for a debuggable app.") + "\n" + verified.text
+    )
 }

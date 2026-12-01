@@ -26,7 +26,7 @@ object ToolProvisioner {
             val requirement = data.get("requirement")?.asString ?: return null
             tr(
                 "Offline package bundle is incomplete for {0}. Missing or incompatible package: {1}. Folder: {2}. Prepare the bundle online or select a complete offline bundle. The pip cache alone is not enough.",
-                componentTitle(component),
+                componentTitle(if (component == "proxy") "vpn-proxy" else component),
                 if (requirement == "no wheel files") tr("No wheel files") else requirement,
                 directory,
             )

@@ -32,6 +32,7 @@ class ToolchainTest {
             """DDHC_SETUP_ERROR:{"kind":"offline-packages","component":"proxy","directory":"C:/tools with spaces/downloads/wheelhouse/proxy","requirement":"aioquic==1.2.0"}"""
         )
         assertContains(assertNotNull(message), "aioquic==1.2.0")
+        assertContains(message, "mitmproxy Python")
         assertContains(message, "C:/tools with spaces/downloads/wheelhouse/proxy")
         assertNull(ToolProvisioner.offlinePackageMessage("DDHC_SETUP_ERROR:not json"))
         assertNull(ToolProvisioner.offlinePackageMessage("""DDHC_SETUP_ERROR:{"kind":{}}"""))

@@ -1,14 +1,16 @@
 package hunter.features.logcat
 
-import hunter.core.logHandledFailure
-
+import hunter.core.ApplicationLog
 import hunter.core.StreamingProcess
 import hunter.core.StreamSession
+import hunter.core.logHandledFailure
 import hunter.core.tr
 import hunter.features.android.Adb
 import hunter.features.android.AndroidApp
-import hunter.features.android.Device
+import hunter.features.android.AndroidConnection
+import hunter.features.android.logcatCapabilities
 import hunter.features.settings.Settings
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.*
 
 data class LogOptions(
@@ -34,32 +36,30 @@ class LogcatSession(
 
     override suspend fun start() {
         val adb = Adb(settings)
-        check(adb.device(serial, "get-state").requireSuccess() == "device") {
-            tr("Device unavailable")
-        }
+        adb.requireOnline(serial)
         if (options.appOnly) {
             require(app?.uid != null) { tr("Select an app with a UID") }
             adb.validateApp(serial, app)
         }
-        val help = adb.device(serial, "logcat", "--help").requireSuccess()
-        check(help.contains("-T")) { tr("Firmware does not support bounded initial history (-T)") }
-        val filterUid = help.contains("--uid")
-        val formatUid = Regex("(?im)^\\s*uid\\b").containsMatchIn(help)
-        require(!options.appOnly || filterUid || formatUid) {
-            tr("Firmware does not support exact UID filtering")
-        }
-        val args = mutableListOf(settings.adbCommand, "-s", serial, "logcat", "-v", "threadtime")
-        if (help.contains("year")) args += listOf("-v", "year")
-        if (formatUid) args += listOf("-v", "uid")
+        val capabilities = adb.logcatCapabilities(serial)
         val buffers =
             if (options.buffer == "main + system + crash") listOf("main", "system", "crash")
             else listOf(options.buffer)
-        buffers.forEach { args += listOf("-b", it) }
-        args += listOf("-T", options.history.coerceIn(1, 5000).toString())
-        if (options.appOnly && filterUid) args += "--uid=${app!!.uid}"
-        args += "*:V"
+        val uid = app?.uid?.takeIf { options.appOnly }
+        val forcedUid = if (capabilities.filterUid && uid != null) uid.toString() else ""
+        val target = "${AndroidConnection.forSerial(serial).title} $serial"
+        val journal = currentCoroutineContext()[ApplicationLog]
+        journal?.info("logcat", "Starting · $target · buffers=${buffers.joinToString()} · history=${options.history} · " +
+            "UID=${uid ?: "all"} · supports -T=${capabilities.history}, --uid=${capabilities.filterUid}, -v uid=${capabilities.formatUid}")
+        require(!options.appOnly || capabilities.filterUid || capabilities.formatUid) {
+            tr("Firmware does not support exact UID filtering")
+        }
+        if (!capabilities.history) log(tr("Logcat on this device starts from the logs retained by Android. The initial line limit is unavailable."))
+        val args = listOf(settings.adbCommand, "-s", serial) + capabilities.streamArgs(buffers, options.history, uid)
         val owned = StreamingProcess.start(args, terminateDescendants = false)
         process = owned
+        val exit = CompletableDeferred<String>()
+        val lastError = AtomicReference("")
         reader =
             scope.launch(Dispatchers.IO) {
                 var buffer = options.buffer
@@ -68,16 +68,16 @@ class LogcatSession(
                     val code =
                         owned.read(
                             { line ->
-                                if (line.startsWith("---------"))
+                                if (line.startsWith("---------")) {
                                     buffer = line.substringAfterLast(' ')
-                                else if (line.isNotEmpty()) {
+                                    previous = null
+                                } else if (line.isNotEmpty()) {
                                     val entry =
                                         LogParser.parse(
                                             line,
                                             serial,
                                             buffer,
-                                            if (options.appOnly && filterUid) app!!.uid.toString()
-                                            else "",
+                                            forcedUid,
                                         )
                                             ?: previous?.copy(
                                                 message = line,
@@ -105,13 +105,27 @@ class LogcatSession(
                                     }
                                 }
                             },
-                            { log(it) },
+                            { line ->
+                                if (line.isNotBlank()) {
+                                    lastError.set(line.take(1000))
+                                    journal?.warning("logcat", "ADB stderr · $target · ${line.take(1000)}")
+                                    log(line.take(1000))
+                                }
+                            },
                         )
-                    if (!stopping) log(tr("Logcat exited: {0}", code))
+                    if (!stopping) {
+                        val detail = lastError.get()
+                        val message = tr("Logcat exited: {0}", code) +
+                            if (detail.isBlank()) "" else "\n$detail"
+                        exit.complete(message)
+                        journal?.warning("logcat", "ADB stream exited · $target · code=$code")
+                        log(message)
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     logHandledFailure("logcat", "ADB stream reader failed", e)
+                    exit.complete(e.message ?: e.javaClass.simpleName)
                     log("Logcat: ${e.message}")
                 } finally {
                     if (!stopping) ended()
@@ -133,14 +147,13 @@ class LogcatSession(
                         ended()
                     }
                 }
-        delay(200)
-        check(reader?.isActive == true) {
-            tr("Logcat exited immediately after startup. See the journal.")
-        }
+        val failure = withTimeoutOrNull(200) { exit.await() }
+        check(failure == null) { failure.orEmpty() }
+        journal?.info("logcat", "Reading · $target")
     }
 
     override suspend fun stop() =
-        withContext(NonCancellable) {
+        withContext<Unit>(NonCancellable) {
             stopping = true
             watcher?.cancelAndJoin()
             watcher = null
@@ -148,5 +161,6 @@ class LogcatSession(
             reader?.cancelAndJoin()
             process = null
             reader = null
+            currentCoroutineContext()[ApplicationLog]?.debug("logcat", "Stopped · $serial")
         }
 }

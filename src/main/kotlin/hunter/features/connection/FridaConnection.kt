@@ -16,7 +16,7 @@ import hunter.features.tools.ToolPolicy
 import hunter.features.traffic.CaptureCheck
 import hunter.features.traffic.CaptureMode
 import hunter.features.traffic.CaptureSession
-import hunter.ui.Check
+import hunter.features.traffic.captureFailure
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -106,9 +106,7 @@ suspend fun diagnoseFrida(
     }
     val adb = Adb(config)
     attempt(tr("Device")) {
-        check(adb.device(serial, "get-state", timeout = 5000).requireSuccess() == "device") {
-            tr("Device unauthorized / unavailable")
-        }
+        adb.requireOnline(serial)
     } ?: return finish(FridaNext.Device)
     val version = attempt(tr("Frida client")) { ToolInspector.fridaVersion(config) }
         ?: return finish(FridaNext.Tools)
@@ -190,9 +188,13 @@ suspend fun diagnoseFrida(
     }
     val probeError = connection?.text("error").orEmpty()
     if (connection != null && probeError.isNotEmpty()) {
-        currentCoroutineContext()[ApplicationLog]?.warning("frida", "Probe returned $probeError")
-        checks += CaptureCheck(tr("Frida connection"), false,
-            connection.text("detail").ifBlank { probeError })
+        val detail = connection.text("detail").ifBlank { probeError }
+        currentCoroutineContext()[ApplicationLog]?.warning(
+            "frida", "Probe failed · $serial · client=$version · installed=${installedVersion.orEmpty()} · " +
+                "$probeError · ${detail.take(512)}",
+        )
+        checks += CaptureCheck(tr("Frida connection"), false, captureFailure(detail))
+        if (detail.contains("unexpected handshake reply", ignoreCase = true)) return finish(FridaNext.Retry)
         // ADB may accept the local socket and immediately close it when no remote
         // server is listening. Keep the install/start diagnosis available in this case.
         if (probeError !in setOf("ServerNotRunningError", "TransportError", "ProbeTimeout"))

@@ -109,6 +109,14 @@ class ConnectionViewModel internal constructor(
             val serial = previous?.serial ?: current.lastSerial
             val chosen = devices.firstOrNull { it.serial == serial }
                 ?: if (previous == null) devices.firstOrNull { it.state == "device" } else null
+            val known = state.value.devices.associate { it.serial to it.state }
+            val observed = devices.associate { it.serial to it.state }
+            if (known != observed) {
+                val changes = (known.keys + observed.keys).filter { known[it] != observed[it] }.joinToString { id ->
+                    "${AndroidConnection.forSerial(id).title} $id: ${known[id] ?: "absent"} → ${observed[id] ?: "absent"}"
+                }
+                currentCoroutineContext()[ApplicationLog]?.info("connection", "ADB inventory changed · $changes")
+            }
             if (updateDevice(chosen, devices) && previous != null) {
                 val message = tr("Connection changed; streams stopped")
                 showStatus(message)
@@ -141,6 +149,10 @@ class ConnectionViewModel internal constructor(
         val previous = state.value.selectedDevice
         val changedTransport = previous?.serial != device?.serial ||
             (previous?.state == "device" && device?.state != "device")
+        if (previous?.serial != device?.serial || previous?.state != device?.state) {
+            val journal = currentCoroutineContext()[ApplicationLog]
+            journal?.info("connection", "Selected device · ${previous?.label ?: "none"} → ${device?.label ?: "none"}")
+        }
         if (changedTransport) stopStreams()
         state.update {
             when {
@@ -245,7 +257,9 @@ class ConnectionViewModel internal constructor(
         if (captureTarget() != target) return null
         state.update { it.copy(fridaDiagnosis = result) }
         currentCoroutineContext()[ApplicationLog]?.info(
-            "frida", "Next step · ${result.next.name}${result.requiredAbi?.let { " · ABI $it" }.orEmpty()}",
+            "frida", "Next step · ${result.next.name} · ${target.device?.label ?: "no device"} · " +
+                "${if (target.config.gadget) "Gadget" else "server"} · spawn=${target.config.spawn}" +
+                result.requiredAbi?.let { " · ABI $it" }.orEmpty(),
         )
         showStatus(tr("Frida check completed"))
         return result
